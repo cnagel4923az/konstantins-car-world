@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Car World">
+  <meta name="theme-color" content="#8fd8ff">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <title>Konstantins Car World</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; height: 100%; overflow: hidden;
+      background: #8fd8ff; font-family: -apple-system, system-ui, sans-serif;
+      -webkit-user-select: none; user-select: none;
+      -webkit-touch-callout: none; overscroll-behavior: none;
+    }
+    canvas#scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+    #hud {
+      position: fixed; top: calc(env(safe-area-inset-top) + 10px); left: 12px;
+      color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,.35); pointer-events: none;
+      font-weight: 700; font-size: clamp(14px, 2.4vmin, 20px); line-height: 1.35;
+    }
+    #hud .speed { font-size: clamp(28px, 6vmin, 48px); }
+    #hud .small { font-size: 0.8em; opacity: .9; }
+
+    .round {
+      position: fixed; top: calc(env(safe-area-inset-top) + 10px);
+      width: 52px; height: 52px; border-radius: 50%; border: 0;
+      background: rgba(255,255,255,.85); color: #222; font-size: 22px; font-weight: 800;
+      box-shadow: 0 3px 8px rgba(0,0,0,.25); touch-action: manipulation; cursor: pointer;
+    }
+    #pauseBtn { right: 12px; }
+    #resetBtn { right: 72px; }
+
+    #steerZone {
+      position: fixed; left: 0; bottom: 0; width: 55%; height: 60%;
+      touch-action: none;
+    }
+    #steerKnob {
+      position: absolute; left: 50%; bottom: 30%; width: 84px; height: 84px; margin: -42px 0 0 -42px;
+      border-radius: 50%; background: rgba(255,255,255,.55); border: 4px solid rgba(255,255,255,.95);
+      transform: translateX(0); pointer-events: none;
+    }
+    #steerZone .hint {
+      position: absolute; left: 50%; bottom: 6%; transform: translateX(-50%);
+      color: #fff; font-weight: 700; text-shadow: 0 2px 4px rgba(0,0,0,.35); pointer-events: none;
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    .pedal {
+      position: fixed; bottom: calc(env(safe-area-inset-bottom) + 18px);
+      width: clamp(96px, 20vmin, 150px); height: clamp(96px, 20vmin, 150px);
+      border-radius: 28px; border: 0; color: #fff; font-size: clamp(16px, 3vmin, 22px); font-weight: 800;
+      background: rgba(60,60,70,.75); box-shadow: 0 6px 14px rgba(0,0,0,.3);
+      touch-action: none; -webkit-tap-highlight-color: transparent;
+    }
+    #gasBtn { right: 18px; background: rgba(52,199,89,.9); }
+    #brakeBtn { right: calc(18px + clamp(96px, 20vmin, 150px) + 14px); background: rgba(255,59,48,.9); }
+    .pedal.active { transform: scale(.94); filter: brightness(1.2); }
+
+    #pause {
+      position: fixed; inset: 0; background: rgba(0,0,0,.45);
+      display: flex; align-items: center; justify-content: center;
+    }
+    #pause.hidden { display: none; }
+    #pause .card {
+      background: #fff; border-radius: 24px; padding: 28px 36px; text-align: center;
+      box-shadow: 0 10px 30px rgba(0,0,0,.3);
+    }
+    #pause h1 { margin: 0 0 18px; font-size: 32px; }
+    #pause button {
+      font-size: 20px; font-weight: 800; border: 0; border-radius: 16px; padding: 14px 32px;
+      background: #3b82ff; color: #fff; cursor: pointer; margin: 6px;
+    }
+    #pause button.secondary { background: #e5e5ea; color: #222; }
+
+    @media (orientation: landscape) and (max-height: 500px) {
+      #steerZone { height: 70%; }
+    }
+  </style>
+  <script type="importmap">
+  { "imports": { "three": "./vendor/three.module.js" } }
+  </script>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <div id="hud">
+    <div class="speed"><span id="speed">0</span> km/h</div>
+    <div>Münzen: <span id="coins">0</span></div>
+    <div>Runde: <span id="laps">0</span> · Zeit: <span id="lapTime">0.0</span> s</div>
+    <div class="small">Bestzeit: <span id="best">–</span></div>
+  </div>
+
+  <button id="pauseBtn" class="round" aria-label="Pause">II</button>
+  <button id="resetBtn" class="round" aria-label="Zurück zur Strecke">↺</button>
+
+  <div id="steerZone" aria-label="Lenkung">
+    <div id="steerKnob"></div>
+    <span class="hint">Lenken</span>
+  </div>
+
+  <button id="brakeBtn" class="pedal">Bremse</button>
+  <button id="gasBtn" class="pedal">Gas</button>
+
+  <div id="pause" class="hidden">
+    <div class="card">
+      <h1>Pause</h1>
+      <button id="resumeBtn">Weiter</button>
+      <button id="resetBtn2" class="secondary">Zurück zur Strecke</button>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
