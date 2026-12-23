@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#7ed957">
+  <title>Konstantins Panzer-Schlacht</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; height: 100%; overflow: hidden; touch-action: none;
+      background: #8fd8ff; font-family: -apple-system, system-ui, sans-serif;
+      -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; overscroll-behavior: none;
+    }
+    :root { --fire: clamp(96px, 22vmin, 150px); --gap: 14px; }
+    canvas#scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+    #hud {
+      position: fixed; top: calc(env(safe-area-inset-top) + 10px); left: 12px;
+      color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,.45); pointer-events: none;
+      font-weight: 800; font-size: clamp(15px, 2.6vmin, 22px); line-height: 1.35;
+    }
+    #hp { font-size: clamp(20px, 4vmin, 30px); }
+    #posBox {
+      position: fixed; top: calc(env(safe-area-inset-top) + 10px); left: 50%; transform: translateX(-50%);
+      color: #fff; text-align: center; text-shadow: 0 2px 4px rgba(0,0,0,.45); pointer-events: none; font-weight: 800;
+    }
+    #timer { font-size: clamp(20px, 4vmin, 30px); }
+    #score { font-size: clamp(14px, 2.4vmin, 18px); }
+    #msg {
+      position: fixed; top: 30%; left: 50%; transform: translateX(-50%);
+      color: #fff; font-size: clamp(20px, 4.5vmin, 34px); font-weight: 900;
+      text-shadow: 0 3px 8px rgba(0,0,0,.5); pointer-events: none; white-space: nowrap;
+    }
+
+    .round {
+      position: fixed; top: calc(env(safe-area-inset-top) + 10px);
+      width: 52px; height: 52px; border-radius: 50%; border: 0;
+      background: rgba(255,255,255,.88); color: #222; font-size: 22px; font-weight: 800;
+      box-shadow: 0 3px 8px rgba(0,0,0,.25); touch-action: manipulation; cursor: pointer;
+    }
+    #pauseBtn { right: 12px; }
+    #resetBtn { right: 72px; }
+
+    #stickZone { position: fixed; left: 0; bottom: 0; width: 50%; height: 65%; touch-action: none; }
+    #stickBase {
+      position: absolute; left: 50%; bottom: 25%; width: 130px; height: 130px; margin: -65px 0 0 -65px;
+      border-radius: 50%; background: rgba(255,255,255,.25); border: 3px solid rgba(255,255,255,.7);
+      pointer-events: none;
+    }
+    #stickKnob {
+      position: absolute; left: 50%; bottom: 25%; width: 66px; height: 66px; margin: -33px 0 0 -33px;
+      border-radius: 50%; background: rgba(255,255,255,.7); border: 3px solid #fff; pointer-events: none;
+    }
+
+    #fireBtn {
+      position: fixed; right: 20px; bottom: calc(env(safe-area-inset-bottom) + 20px);
+      width: var(--fire); height: var(--fire); border-radius: 50%; border: 0;
+      background: rgba(255,59,48,.92); color: #fff; font-size: clamp(18px, 3.4vmin, 26px); font-weight: 900;
+      box-shadow: 0 6px 14px rgba(0,0,0,.35); touch-action: none; -webkit-tap-highlight-color: transparent;
+    }
+    #weaponBtn {
+      position: fixed; right: calc(20px + var(--fire) * .25); bottom: calc(env(safe-area-inset-bottom) + 20px + var(--fire) + var(--gap));
+      width: calc(var(--fire) * .75); height: calc(var(--fire) * .75); border-radius: 50%; border: 0;
+      background: rgba(255,255,255,.92); font-size: clamp(22px, 4vmin, 32px); box-shadow: 0 4px 10px rgba(0,0,0,.3);
+      touch-action: manipulation;
+    }
+    #fireBtn.active { transform: scale(.94); filter: brightness(1.2); }
+
+    .hidden { display: none !important; }
+    .overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,.45);
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+    }
+    .card {
+      background: #fff; border-radius: 24px; padding: 24px 28px; text-align: center;
+      box-shadow: 0 10px 30px rgba(0,0,0,.3); max-width: 480px; width: 100%;
+    }
+    .card h1 { margin: 0 0 12px; font-size: clamp(24px, 5vmin, 34px); }
+    .card p { margin: 10px 0; font-size: 16px; color: #333; }
+    .card button.primary {
+      font-size: 20px; font-weight: 800; border: 0; border-radius: 16px; padding: 14px 28px;
+      background: #3b82ff; color: #fff; cursor: pointer; margin: 6px; width: 100%;
+    }
+    .card button.secondary {
+      font-size: 18px; font-weight: 700; border: 0; border-radius: 16px; padding: 12px 20px;
+      background: #e5e5ea; color: #222; cursor: pointer; margin: 6px; width: 100%;
+    }
+    .card a { display: inline-block; margin-top: 10px; color: #3b82ff; font-weight: 700; }
+    #colorRow { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin: 12px 0; }
+    .swatch { width: 48px; height: 48px; border-radius: 50%; border: 4px solid #fff; box-shadow: 0 0 0 2px #ccc; cursor: pointer; }
+    .swatch.selected { box-shadow: 0 0 0 4px #222; }
+    #resultList { list-style: none; padding: 0; margin: 12px 0; text-align: left; }
+    #resultList li { display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-bottom: 1px solid #eee; font-size: 18px; }
+    #resultList i { width: 16px; height: 16px; border-radius: 50%; display: inline-block; }
+  </style>
+  <script>
+    setTimeout(function () {
+      if (!window.__kcwLoaded) {
+        var m = document.createElement('div');
+        m.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#fff;color:#900;padding:10px;border-radius:12px;font:14px system-ui;';
+        m.textContent = 'Das Spiel konnte nicht geladen werden. Bitte die Seite neu laden oder die iPad-Softwareversion prüfen.';
+        document.body.appendChild(m);
+      }
+    }, 4000);
+    ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (t) {
+      document.addEventListener(t, function (e) { e.preventDefault(); }, { passive: false });
+    });
+    document.addEventListener('touchmove', function (e) { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+    var lastTouchEnd = 0;
+    document.addEventListener('touchend', function (e) {
+      var now = Date.now();
+      if (now - lastTouchEnd < 350) e.preventDefault();
+      lastTouchEnd = now;
+    }, { passive: false });
+  </script>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <div id="hud">
+    <div id="hp"></div>
+    <div id="weapon">–</div>
+  </div>
+
+  <div id="posBox">
+    <div id="timer"></div>
+    <div id="score"></div>
+  </div>
+
+  <div id="msg" class="hidden"></div>
+
+  <button id="pauseBtn" class="round" aria-label="Pause">II</button>
+  <button id="resetBtn" class="round" aria-label="Neue Runde">↺</button>
+
+  <div id="stickZone" aria-label="Fahren">
+    <div id="stickBase"></div>
+    <div id="stickKnob"></div>
+  </div>
+
+  <button id="weaponBtn" aria-label="Waffe wechseln">💥</button>
+  <button id="fireBtn" aria-label="Schießen">FEUER</button>
+
+  <div id="menu" class="overlay">
+    <div class="card">
+      <h1>Panzer-Schlacht</h1>
+      <p>Wähle deine Farbe:</p>
+      <div id="colorRow"></div>
+      <p id="menuStats"></p>
+      <button id="startBtn" class="primary">Schlacht starten</button>
+      <p style="font-size:14px;color:#666">Links fahren, FEUER schießen, Waffe mit dem Knopf wechseln. Pickups aufsammeln für Suchraketen und Dynamit.</p>
+      <a href="index.html">Zum Boots-Rennen</a>
+    </div>
+  </div>
+
+  <div id="pause" class="overlay hidden">
+    <div class="card">
+      <h1>Pause</h1>
+      <button id="resumeBtn" class="primary">Weiter</button>
+      <button id="restartBtn" class="secondary">Neue Runde</button>
+      <button id="menuBtn" class="secondary">Zum Menü</button>
+    </div>
+  </div>
+
+  <div id="results" class="overlay hidden">
+    <div class="card">
+      <h1>Runde vorbei</h1>
+      <ol id="resultList"></ol>
+      <button id="againBtn" class="primary">Nochmal</button>
+      <button id="menuBtn2" class="secondary">Zum Menü</button>
+    </div>
+  </div>
+
+  <script type="module" src="js/panzer.js?v=start"></script>
+</body>
+</html>
