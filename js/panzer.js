@@ -985,7 +985,7 @@ function updateTank(t, dt, inp) {
     if (p.active && !t.under && Math.hypot(p.x - t.x, p.z - t.z) < 2.4) grantPickup(t, p);
   }
 
-  t.mesh.position.set(t.x, -DIVE_TARGET_DEPTH * t.depth, t.z);
+  t.mesh.position.set(t.x, 0, t.z);
   t.mesh.rotation.y = t.h;
   t.hpSprite.visible = onSurface;
   if (Math.ceil(Math.max(0, t.hp)) !== t.hpShown) drawHp(t);
