@@ -10,8 +10,8 @@ const ROUND_TIME = 120;          // Sekunden pro Runde
 const BOT_COUNT = 3;
 const TANK_R = 1.5;
 const MAX_HP = 100;
-const TANK_MAX = 20;
-const TANK_REV = 7;
+const TANK_MAX = 26;
+const TANK_REV = 10;
 const SAVE_KEY = 'konstantins-panzer-v1';
 const COLORS = ['#e63946', '#2a9d8f', '#ffb703', '#8e44ad', '#3a86ff', '#fb8500'];
 const BOT_NAMES = ['Rumpel', 'Bumm', 'Kracher'];
@@ -459,8 +459,12 @@ function enemyInCone(t, maxD, maxAim) {
 function playerInput() {
   const kf = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
   const kt = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
-  const fwd = Math.abs(stickIn.fwd) > Math.abs(kf) ? stickIn.fwd : kf;
-  const turn = Math.abs(stickIn.turn) > Math.abs(kt) ? stickIn.turn : kt;
+  // Kleine Bewegungen am Joystick werden ignoriert, damit man gerade fahren kann
+  const dz = v => (Math.abs(v) < 0.15 ? 0 : Math.sign(v) * (Math.abs(v) - 0.15) / 0.85);
+  const sf = dz(stickIn.fwd);
+  const st = dz(stickIn.turn);
+  const fwd = Math.abs(sf) > Math.abs(kf) ? sf : kf;
+  const turn = Math.abs(st) > Math.abs(kt) ? st : kt;
   // Zielhilfe: Der Panzer schießt von selbst, sobald ein Gegner vor ihm ist
   const autoFire = enemyInCone(player, 40, 0.15);
   return { fwd, turn, fire: fireHeld || !!keys.Space || autoFire };
@@ -505,7 +509,7 @@ function botInput(t) {
 }
 
 function moveStick(e) {
-  const max = 60;
+  const max = 45;
   const dx = e.clientX - stickOX;
   const dy = e.clientY - stickOY;
   const len = Math.hypot(dx, dy);
@@ -850,10 +854,10 @@ function updateTank(t, dt, inp) {
   const onSurface = t.depth < 0.5;
   const boost = (t.under ? UNDER_SPEED : 1) * (t.isPlayer ? 1 : 0.6);
   const desired = inp.fwd > 0 ? inp.fwd * TANK_MAX * boost : inp.fwd * TANK_REV * boost;
-  const rate = Math.abs(desired) < 0.01 ? 9 : 14;
+  const rate = Math.abs(desired) < 0.01 ? 12 : 20;
   t.speed += clamp(desired - t.speed, -rate * dt, rate * dt);
 
-  const turnRate = 1.4 * (0.7 + 0.3 * Math.min(1, Math.abs(t.speed) / 6));
+  const turnRate = 2.4 * (0.75 + 0.25 * Math.min(1, Math.abs(t.speed) / 6));
   t.h -= inp.turn * turnRate * dt;              // positiv = nach rechts
   t.x += Math.sin(t.h) * t.speed * dt;
   t.z += Math.cos(t.h) * t.speed * dt;
