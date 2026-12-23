@@ -330,7 +330,7 @@ function createKart({ color, name, isPlayer, grid }) {
     onRoad: true, wheelSpin: 0, spinAngle: 0, spinTimer: 0,
     boostTimer: 0, miniBoostTimer: 0, shieldTimer: 0, padCool: 0, air: 0, hitTimer: 0,
     drifting: false, driftTime: 0, driftDir: 0,
-    item: null, aiFactor: isPlayer ? 1 : randomInRange(0.92, 1.02), aiItemTimer: randomInRange(1, 2.5),
+    item: null, aiFactor: isPlayer ? 1 : randomInRange(0.98, 1.08), aiItemTimer: randomInRange(1, 2.5),
     finished: false, finishTime: 0
   };
 }
