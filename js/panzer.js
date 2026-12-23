@@ -19,12 +19,12 @@ const WEAPON_NAME = { shell: 'Kanone', laser: 'Laser', rocket: 'Rakete', homing:
 const UNLIMITED = ['shell', 'laser'];
 const FIRE_CD = { shell: 0.7, laser: 0.3, rocket: 1.0, homing: 1.2, dyn: 1.2, wrecker: 1.0 };
 const SHOT = {
-  shell:  { speed: 44, life: 2.2, y: 1.4,  dmg: 25 },
-  rocket: { speed: 34, life: 3.0, y: 1.4,  dmg: 40 },
-  homing: { speed: 26, life: 4.5, y: 1.4,  dmg: 40 },
-  dyn:    { speed: 12, life: 6.0, y: 0.05, dmg: 0, fuse: 2.2 },
-  laser:  { speed: 70, life: 0.9, y: 1.4, dmg: 10 },
-  wrecker: { speed: 40, life: 2.5, y: 1.4, dmg: 60 }
+  shell:  { speed: 44, life: 2.2, y: 1.4,  dmg: 5 },
+  rocket: { speed: 34, life: 3.0, y: 1.4,  dmg: 5 },
+  homing: { speed: 26, life: 4.5, y: 1.4,  dmg: 5 },
+  dyn:    { speed: 12, life: 6.0, y: 0.05, dmg: 5, fuse: 2.2 },
+  laser:  { speed: 70, life: 0.9, y: 1.4, dmg: 5 },
+  wrecker: { speed: 40, life: 2.5, y: 1.4, dmg: 5 }
 };
 const PICKUP_KINDS = ['rocket', 'homing', 'dyn', 'wrecker'];
 const PICKUP_AMMO = 3;
@@ -804,7 +804,7 @@ function updateProjectiles(dt) {
       p.speed = Math.max(0, p.speed - 18 * dt);
       p.fuse -= dt;
       if (p.fuse <= 0) {
-        explode(p.x, p.z, 5, 60, p.owner);
+        explode(p.x, p.z, 5, SHOT.dyn.dmg, p.owner);
         gone = true;
       }
     } else if (p.kind === 'homing') {
@@ -848,7 +848,7 @@ function updateTank(t, dt, inp) {
 
   t.depth += clamp((t.under ? 1 : 0) - t.depth, -1.2 * dt, 1.2 * dt);
   const onSurface = t.depth < 0.5;
-  const boost = t.under ? UNDER_SPEED : 1;
+  const boost = (t.under ? UNDER_SPEED : 1) * (t.isPlayer ? 1 : 0.6);
   const desired = inp.fwd > 0 ? inp.fwd * TANK_MAX * boost : inp.fwd * TANK_REV * boost;
   const rate = Math.abs(desired) < 0.01 ? 9 : 14;
   t.speed += clamp(desired - t.speed, -rate * dt, rate * dt);
@@ -935,33 +935,38 @@ function updateHud() {
   updateWarnings();
 }
 
-// Blinkendes Ausrufezeichen am Bildschirmrand, wenn ein Panzer seitlich auf dich zufährt
-const warnL = document.getElementById('warnL');
-const warnR = document.getElementById('warnR');
+// Blinkendes Ausrufezeichen am Bildschirmrand: oben (vorne), unten (hinten), links, rechts
+const warnEls = {
+  top: document.getElementById('warnT'),
+  bottom: document.getElementById('warnB'),
+  left: document.getElementById('warnL'),
+  right: document.getElementById('warnR')
+};
 function updateWarnings() {
   const p = player;
-  let left = false;
-  let right = false;
+  const show = { top: false, bottom: false, left: false, right: false };
   if (p.alive) {
     const fx = Math.sin(p.h), fz = Math.cos(p.h);     // vorwärts
-    const rx = -fz, rz = fx;                           // rechts (Bildschirm)
+    const rx = -fz, rz = fx;                           // rechts auf dem Bildschirm
     for (const u of tanks) {
       if (u === p || !u.alive || u.under) continue;
-      const dx = p.x - u.x;                            // Richtung vom Gegner zu dir
-      const dz = p.z - u.z;
-      const d = Math.hypot(dx, dz);
-      if (d > 35 || d < 0.1) continue;
+      const ex = u.x - p.x;                            // Richtung vom Spieler zum Gegner
+      const ez = u.z - p.z;
+      const d = Math.hypot(ex, ez);
+      if (d > 40 || d < 0.1) continue;
       // fährt der Gegner auf dich zu?
-      const approach = (Math.sin(u.h) * dx + Math.cos(u.h) * dz) / d;
-      if (u.speed < 3 || approach < 0.5) continue;
-      // Kommt er von der Seite?
-      const side = (dx * rx + dz * rz) / d;
-      if (Math.abs(side) < 0.6) continue;
-      if (side > 0) right = true; else left = true;
+      const approach = (-Math.sin(u.h) * ex - Math.cos(u.h) * ez) / d;
+      if (approach < 0.3) continue;
+      const f = (ex * fx + ez * fz) / d;
+      const r = (ex * rx + ez * rz) / d;
+      if (Math.abs(r) > Math.abs(f)) {
+        if (r > 0) show.right = true; else show.left = true;
+      } else {
+        if (f > 0) show.top = true; else show.bottom = true;
+      }
     }
   }
-  warnL.style.display = left ? 'block' : 'none';
-  warnR.style.display = right ? 'block' : 'none';
+  for (const k of Object.keys(warnEls)) warnEls[k].style.display = show[k] ? 'block' : 'none';
 }
 
 function update(dt) {

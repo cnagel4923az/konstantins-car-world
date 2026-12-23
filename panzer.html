@@ -84,6 +84,9 @@
       border: 6px solid #fff; box-shadow: 0 0 40px 12px rgba(255,31,31,.9); pointer-events: none; display: none;
       animation: warnBlink .3s steps(2, start) infinite;
     }
+    .warnTB { left: 50%; margin-left: -55px; }
+    #warnT { top: 10px; }
+    #warnB { top: auto; bottom: 36%; }
     #warnL { left: 12px; }
     #warnR { right: 12px; }
     @keyframes warnBlink { to { visibility: hidden; } }
@@ -163,6 +166,8 @@
   </div>
 
   <div id="msg" class="hidden"></div>
+  <div id="warnT" class="warn warnTB">!</div>
+  <div id="warnB" class="warn warnTB">!</div>
   <div id="warnL" class="warn">!</div>
   <div id="warnR" class="warn">!</div>
 
@@ -191,7 +196,7 @@
       <div id="colorRow"></div>
       <p id="menuStats"></p>
       <button id="startBtn" class="primary">Schlacht starten</button>
-      <p style="font-size:12px;color:#999">Version 01941fd</p>
+      <p style="font-size:12px;color:#999">Version fa9d72b</p>
       <p style="font-size:14px;color:#666">Kampfpanzer mit Tarnmuster und langer Kanone. Wenn du mit dem Panzer gegen Kisten fährst, prallst du ab. Links fahren. Sobald ein Gegner vor dir ist, schießt dein Panzer automatisch. Waffe unten rechts auswählen. Kisten einsammeln für Suchraketen und Dynamit.</p>
       <a href="index.html">Zum Boots-Rennen</a>
     </div>
@@ -215,6 +220,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/panzer.js?v=01941fd"></script>
+  <script type="module" src="js/panzer.js?v=fa9d72b"></script>
 </body>
 </html>
