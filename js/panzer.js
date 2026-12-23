@@ -21,7 +21,8 @@ const SHOT = {
   shell:  { speed: 44, life: 2.2, y: 1.4,  dmg: 25 },
   rocket: { speed: 34, life: 3.0, y: 1.4,  dmg: 40 },
   homing: { speed: 26, life: 4.5, y: 1.4,  dmg: 40 },
-  dyn:    { speed: 12, life: 6.0, y: 0.05, dmg: 0, fuse: 2.2 }
+  dyn:    { speed: 12, life: 6.0, y: 0.05, dmg: 0, fuse: 2.2 },
+  laser:  { speed: 70, life: 0.9, y: 1.5, dmg: 10 }
 };
 const PICKUP_KINDS = ['rocket', 'homing', 'dyn'];
 const PICKUP_AMMO = 3;
@@ -29,6 +30,7 @@ const PICKUP_RESPAWN = 8;
 const PICKUP_COUNT = 24;
 const CRATE_COUNT = 120;
 const ROCK_COUNT = 40;
+const SOLDIER_COUNT = 14;
 
 // ---------- Hilfsfunktionen ----------
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -92,7 +94,11 @@ const G = {
   rocket: new THREE.CylinderGeometry(0.28, 0.28, 1.6, 8).rotateX(PI / 2),
   dynBody: new THREE.CylinderGeometry(0.55, 0.55, 1.1, 12),
   fuse: new THREE.SphereGeometry(0.22, 8, 6),
-  blast: new THREE.SphereGeometry(1, 12, 8)
+  blast: new THREE.SphereGeometry(1, 12, 8),
+  soldierBody: new THREE.BoxGeometry(0.7, 1.1, 0.45),
+  soldierHead: new THREE.SphereGeometry(0.3, 10, 8),
+  soldierGun: new THREE.BoxGeometry(0.22, 0.25, 1.1),
+  laser: new THREE.CylinderGeometry(0.1, 0.1, 2.4, 6).rotateX(PI / 2)
 };
 
 // ---------- Spielzustand ----------
@@ -103,6 +109,7 @@ let obstacles = [];
 let pickups = [];
 let projectiles = [];
 let effects = [];
+let soldiers = [];
 let player = null;
 let roundLeft = ROUND_TIME;
 let menuAngle = 0;
@@ -117,6 +124,7 @@ function buildWorld(menu) {
   pickups = [];
   projectiles = [];
   effects = [];
+  soldiers = [];
 
   const ground = new THREE.Mesh(G.ground, mat('#7ed957'));
   ground.rotation.x = -PI / 2;
@@ -146,6 +154,131 @@ function buildWorld(menu) {
       const b = randomSpawn();
       createTank(b.x, b.z, rnd(-PI, PI), BOT_NAMES[i], COLORS[(save.car + 1 + i) % COLORS.length], false);
     }
+  }
+  for (let i = 0; i < SOLDIER_COUNT; i++) createSoldier();
+}
+
+// ---------- Soldaten mit Laserkanone ----------
+function createSoldier() {
+  const mesh = new THREE.Group();
+  const body = new THREE.Mesh(G.soldierBody, mat('#4f6b3a'));
+  body.position.y = 1.0;
+  mesh.add(body);
+  const head = new THREE.Mesh(G.soldierHead, mat('#f1c27d'));
+  head.position.y = 1.9;
+  mesh.add(head);
+  const gun = new THREE.Mesh(G.soldierGun, mat('#222222'));
+  gun.position.set(0.3, 1.2, 0.6);
+  mesh.add(gun);
+  world.add(mesh);
+  const p = randomSpawn();
+  const s = {
+    name: 'Soldat', kills: 0, isPlayer: false, alive: true, respawn: 0,
+    x: p.x, z: p.z, h: rnd(-PI, PI), fireCd: rnd(0, 1),
+    tx: p.x, tz: p.z, wanderT: 0, mesh
+  };
+  mesh.position.set(s.x, 0, s.z);
+  soldiers.push(s);
+  return s;
+}
+
+function respawnSoldier(s) {
+  const p = randomSpawn();
+  s.x = p.x;
+  s.z = p.z;
+  s.tx = p.x;
+  s.tz = p.z;
+  s.wanderT = 0;
+  s.alive = true;
+  s.fireCd = 1;
+  s.mesh.visible = true;
+}
+
+function killSoldier(s, by) {
+  if (!s.alive) return;
+  s.alive = false;
+  s.respawn = 6;
+  s.mesh.visible = false;
+  addEffect(s.x, s.z, 1.5, 0.3, '#ff5a1f');
+  if (by && by.isPlayer) {
+    by.kills++;
+    showMsg('Soldat erledigt!');
+  }
+}
+
+function fireLaser(s) {
+  const sx = Math.sin(s.h);
+  const sz = Math.cos(s.h);
+  projectiles.push({
+    kind: 'laser', x: s.x + sx * 1.2, y: SHOT.laser.y, z: s.z + sz * 1.2,
+    dx: sx, dz: sz, speed: SHOT.laser.speed, life: SHOT.laser.life, fuse: 0,
+    owner: s, mesh: makeProjMesh('laser')
+  });
+}
+
+function updateSoldiers(dt) {
+  for (const s of soldiers) {
+    if (!s.alive) {
+      s.respawn -= dt;
+      if (s.respawn <= 0) respawnSoldier(s);
+      continue;
+    }
+    // Ein Panzer fährt über den Soldaten
+    let ran = false;
+    for (const t of tanks) {
+      if (t.alive && Math.abs(t.speed) > 4 && Math.hypot(t.x - s.x, t.z - s.z) < 2.2) {
+        killSoldier(s, t);
+        ran = true;
+        break;
+      }
+    }
+    if (ran) continue;
+
+    s.fireCd -= dt;
+    let near = null;
+    let nd = 35;
+    for (const t of tanks) {
+      if (!t.alive) continue;
+      const d = Math.hypot(t.x - s.x, t.z - s.z);
+      if (d < nd) { nd = d; near = t; }
+    }
+
+    if (near) {
+      // Steht still, dreht sich zum Panzer und schießt
+      const err = wrapAngle(Math.atan2(near.x - s.x, near.z - s.z) - s.h);
+      s.h += clamp(err, -4 * dt, 4 * dt);
+      if (Math.abs(err) < 0.3 && s.fireCd <= 0) {
+        fireLaser(s);
+        s.fireCd = 1.2 + Math.random() * 0.8;
+      }
+    } else {
+      // Läuft ziellos herum
+      s.wanderT -= dt;
+      const dx = s.tx - s.x;
+      const dz = s.tz - s.z;
+      if (s.wanderT <= 0 || Math.hypot(dx, dz) < 1) {
+        s.tx = clamp(s.x + rnd(-25, 25), -LIMIT + 4, LIMIT - 4);
+        s.tz = clamp(s.z + rnd(-25, 25), -LIMIT + 4, LIMIT - 4);
+        s.wanderT = 6;
+      }
+      const err = wrapAngle(Math.atan2(s.tx - s.x, s.tz - s.z) - s.h);
+      s.h += clamp(err, -3 * dt, 3 * dt);
+      if (Math.abs(err) < 0.5) {
+        const px = s.x;
+        const pz = s.z;
+        s.x += Math.sin(s.h) * 2.2 * dt;
+        s.z += Math.cos(s.h) * 2.2 * dt;
+        if (obstacles.some(o => Math.hypot(o.x - s.x, o.z - s.z) < o.r + 0.8)) {
+          s.x = px;
+          s.z = pz;
+          s.wanderT = 0;
+        }
+      }
+    }
+    s.x = clamp(s.x, -LIMIT + 3, LIMIT - 3);
+    s.z = clamp(s.z, -LIMIT + 3, LIMIT - 3);
+    s.mesh.position.set(s.x, 0, s.z);
+    s.mesh.rotation.y = s.h;
   }
 }
 
@@ -457,6 +590,8 @@ function makeProjMesh(kind) {
     const fuse = new THREE.Mesh(G.fuse, mat('#ffd166'));
     fuse.position.y = 1.3;
     g.add(fuse);
+  } else if (kind === 'laser') {
+    g.add(new THREE.Mesh(G.laser, mat('#ff2a2a')));
   } else {
     g.add(new THREE.Mesh(G.rocket, mat(kind === 'homing' ? '#ff2d55' : '#ff8800')));
   }
@@ -521,6 +656,9 @@ function explode(x, z, radius, dmg, owner) {
     const d = Math.hypot(u.x - x, u.z - z);
     if (d < radius) damageTank(u, dmg * (1 - 0.6 * d / radius), owner);
   }
+  for (const s of soldiers) {
+    if (s.alive && Math.hypot(s.x - x, s.z - z) < radius) killSoldier(s, owner);
+  }
   for (const o of [...obstacles]) {
     if (o.kind === 'crate' && Math.hypot(o.x - x, o.z - z) < radius) destroyObstacle(o);
   }
@@ -560,9 +698,18 @@ function checkHit(p) {
       return true;
     }
   }
+  if (p.kind !== 'laser') {
+    for (const s of soldiers) {
+      if (s.alive && Math.hypot(s.x - p.x, s.z - p.z) < 1.3) {
+        killSoldier(s, p.owner);
+        addEffect(p.x, p.z, 1.2, 0.3, '#ffcc00');
+        return true;
+      }
+    }
+  }
   for (const o of obstacles) {
     if (Math.hypot(o.x - p.x, o.z - p.z) < o.r + 0.3) {
-      if (o.kind === 'crate') {
+      if (o.kind === 'crate' && p.kind !== 'laser') {
         o.hp -= p.kind === 'shell' ? 1 : 2;
         if (o.hp <= 0) destroyObstacle(o);
       }
@@ -726,6 +873,7 @@ function update(dt) {
     updateTank(t, dt, inp);
   }
 
+  updateSoldiers(dt);
   updateProjectiles(dt);
   updateEffects(dt);
   updateHud();
