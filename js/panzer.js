@@ -15,17 +15,18 @@ const TANK_REV = 7;
 const SAVE_KEY = 'konstantins-panzer-v1';
 const COLORS = ['#e63946', '#2a9d8f', '#ffb703', '#8e44ad', '#3a86ff', '#fb8500'];
 const BOT_NAMES = ['Rumpel', 'Bumm', 'Kracher'];
-const WEAPON_NAME = { shell: 'Kanone', laser: 'Laser', rocket: 'Rakete', homing: 'Suchrakete', dyn: 'Dynamit' };
+const WEAPON_NAME = { shell: 'Kanone', laser: 'Laser', rocket: 'Rakete', homing: 'Suchrakete', dyn: 'Dynamit', wrecker: 'Abrissbirne' };
 const UNLIMITED = ['shell', 'laser'];
-const FIRE_CD = { shell: 0.7, laser: 0.3, rocket: 1.0, homing: 1.2, dyn: 1.2 };
+const FIRE_CD = { shell: 0.7, laser: 0.3, rocket: 1.0, homing: 1.2, dyn: 1.2, wrecker: 1.0 };
 const SHOT = {
   shell:  { speed: 44, life: 2.2, y: 1.4,  dmg: 25 },
   rocket: { speed: 34, life: 3.0, y: 1.4,  dmg: 40 },
   homing: { speed: 26, life: 4.5, y: 1.4,  dmg: 40 },
   dyn:    { speed: 12, life: 6.0, y: 0.05, dmg: 0, fuse: 2.2 },
-  laser:  { speed: 70, life: 0.9, y: 1.4, dmg: 10 }
+  laser:  { speed: 70, life: 0.9, y: 1.4, dmg: 10 },
+  wrecker: { speed: 40, life: 2.5, y: 1.4, dmg: 60 }
 };
-const PICKUP_KINDS = ['rocket', 'homing', 'dyn'];
+const PICKUP_KINDS = ['rocket', 'homing', 'dyn', 'wrecker'];
 const PICKUP_AMMO = 3;
 const PICKUP_RESPAWN = 8;
 const PICKUP_COUNT = 24;
@@ -99,7 +100,8 @@ const G = {
   soldierBody: new THREE.BoxGeometry(0.7, 1.1, 0.45),
   soldierHead: new THREE.SphereGeometry(0.3, 10, 8),
   soldierGun: new THREE.BoxGeometry(0.22, 0.25, 1.1),
-  laser: new THREE.CylinderGeometry(0.1, 0.1, 2.4, 6).rotateX(PI / 2)
+  laser: new THREE.CylinderGeometry(0.1, 0.1, 2.4, 6).rotateX(PI / 2),
+  wreck: new THREE.SphereGeometry(1.1, 12, 10)
 };
 
 // ---------- Spielzustand ----------
@@ -363,7 +365,7 @@ function createTank(x, z, h, name, color, isPlayer) {
   const t = {
     name, color, isPlayer, x, z, h, speed: 0,
     hp: MAX_HP, kills: 0, deaths: 0, alive: true, respawn: 0, fireCd: 0,
-    weapon: 'shell', ammo: { rocket: 0, homing: 0, dyn: 0 }, mesh,
+    weapon: 'shell', ammo: { rocket: 0, homing: 0, dyn: 0, wrecker: 0 }, mesh,
     hpCanvas, hpTex, hpShown: -1
   };
   drawHp(t);
@@ -396,7 +398,7 @@ function respawnTank(t) {
   t.speed = 0;
   t.hp = MAX_HP;
   t.alive = true;
-  t.ammo = { rocket: 0, homing: 0, dyn: 0 };
+  t.ammo = { rocket: 0, homing: 0, dyn: 0, wrecker: 0 };
   t.weapon = 'shell';
   t.fireCd = 0.5;
   t.mesh.visible = true;
@@ -462,6 +464,7 @@ function botInput(t) {
       if (t.ammo.homing > 0) t.weapon = 'homing';
       else if (t.ammo.rocket > 0) t.weapon = 'rocket';
       else if (t.ammo.dyn > 0 && bd > 6 && bd < 12) t.weapon = 'dyn';
+      else if (t.ammo.wrecker > 0 && bd > 6 && bd < 30) t.weapon = 'wrecker';
       else t.weapon = bd < 30 ? 'laser' : 'shell';
       inp.fire = true;
     }
@@ -599,6 +602,8 @@ function makeProjMesh(kind) {
     const fuse = new THREE.Mesh(G.fuse, mat('#ffd166'));
     fuse.position.y = 1.3;
     g.add(fuse);
+  } else if (kind === 'wrecker') {
+    g.add(new THREE.Mesh(G.wreck, mat('#555555')));
   } else if (kind === 'laser') {
     g.add(new THREE.Mesh(G.laser, mat('#ff2a2a')));
   } else {
@@ -729,6 +734,32 @@ function checkHit(p) {
   return false;
 }
 
+// Abrissbirne: fliegt weiter durch Kisten, wirft Panzer weg, stoppt an Felsen oder Panzern
+function checkWrecker(p) {
+  if (Math.abs(p.x) > HALF - 1 || Math.abs(p.z) > HALF - 1) return true;
+  for (const u of tanks) {
+    if (!u.alive || u === p.owner) continue;
+    if (Math.hypot(u.x - p.x, u.z - p.z) < TANK_R + 1.2) {
+      damageTank(u, SHOT.wrecker.dmg, p.owner);
+      u.x += p.dx * 5;
+      u.z += p.dz * 5;
+      u.speed = 0;
+      addEffect(u.x, u.z, 2.5, 0.4, '#777777');
+      return true;
+    }
+  }
+  for (const s of soldiers) {
+    if (s.alive && Math.hypot(s.x - p.x, s.z - p.z) < 1.8) killSoldier(s, p.owner);
+  }
+  for (const o of [...obstacles]) {
+    if (Math.hypot(o.x - p.x, o.z - p.z) < o.r + 1.2) {
+      if (o.kind === 'crate') destroyObstacle(o);
+      else return true;
+    }
+  }
+  return false;
+}
+
 function updateProjectiles(dt) {
   for (let i = projectiles.length - 1; i >= 0; i--) {
     const p = projectiles[i];
@@ -750,7 +781,8 @@ function updateProjectiles(dt) {
     p.x += p.dx * p.speed * dt;
     p.z += p.dz * p.speed * dt;
 
-    if (!gone && p.kind !== 'dyn') gone = checkHit(p);
+    if (!gone && p.kind === 'wrecker') gone = checkWrecker(p);
+    else if (!gone && p.kind !== 'dyn') gone = checkHit(p);
 
     if (gone) {
       world.remove(p.mesh);
