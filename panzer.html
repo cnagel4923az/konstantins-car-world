@@ -114,6 +114,19 @@
         document.body.appendChild(m);
       }
     }, 4000);
+    window.kcwShowError = function (text) {
+      var box = document.getElementById('kcwErr');
+      if (!box) {
+        box = document.createElement('div');
+        box.id = 'kcwErr';
+        box.style.cssText = 'position:fixed;left:8px;right:8px;top:8px;z-index:999;background:#fff;color:#900;padding:10px;border-radius:12px;font:14px system-ui;word-break:break-word;';
+        document.body.appendChild(box);
+      }
+      box.textContent = 'Fehler: ' + text;
+    };
+    window.addEventListener('error', function (e) {
+      window.kcwShowError((e.message || 'unbekannt') + ' (Zeile ' + (e.lineno || '?') + ')');
+    });
     ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (t) {
       document.addEventListener(t, function (e) { e.preventDefault(); }, { passive: false });
     });
@@ -165,7 +178,7 @@
       <div id="colorRow"></div>
       <p id="menuStats"></p>
       <button id="startBtn" class="primary">Schlacht starten</button>
-      <p style="font-size:12px;color:#999">Version e39f894</p>
+      <p style="font-size:12px;color:#999">Version 407954d</p>
       <p style="font-size:14px;color:#666">Links fahren, FEUER schießen, Waffe mit dem Knopf wechseln. Pickups aufsammeln für Suchraketen und Dynamit.</p>
       <a href="index.html">Zum Boots-Rennen</a>
     </div>
@@ -189,6 +202,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/panzer.js?v=e39f894"></script>
+  <script type="module" src="js/panzer.js?v=407954d"></script>
 </body>
 </html>

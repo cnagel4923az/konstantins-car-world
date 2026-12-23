@@ -743,11 +743,16 @@ function renderColorRow() {
 
 function showMenu() {
   state = 'menu';
-  buildWorld(true);
-  document.getElementById('menuStats').textContent =
-    `Bester Wert: ${save.best || 0} Kills · Siege: ${save.wins || 0}`;
-  renderColorRow();
-  showOverlay('menu');
+  try {
+    renderColorRow();
+    document.getElementById('menuStats').textContent =
+      `Bester Wert: ${save.best || 0} Kills · Siege: ${save.wins || 0}`;
+    showOverlay('menu');
+    buildWorld(true);
+  } catch (err) {
+    if (window.kcwShowError) window.kcwShowError(err.message);
+    console.error(err);
+  }
 }
 
 function startRound() {
@@ -811,7 +816,7 @@ function updateCamera(dt) {
 }
 
 // ---------- Schleife ----------
-showMenu();
+try { showMenu(); } catch (err) { if (window.kcwShowError) window.kcwShowError(err.message); }
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
