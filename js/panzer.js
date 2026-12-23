@@ -15,14 +15,15 @@ const TANK_REV = 7;
 const SAVE_KEY = 'konstantins-panzer-v1';
 const COLORS = ['#e63946', '#2a9d8f', '#ffb703', '#8e44ad', '#3a86ff', '#fb8500'];
 const BOT_NAMES = ['Rumpel', 'Bumm', 'Kracher'];
-const WEAPON_NAME = { shell: 'Kanone', rocket: 'Rakete', homing: 'Suchrakete', dyn: 'Dynamit' };
-const FIRE_CD = { shell: 0.7, rocket: 1.0, homing: 1.2, dyn: 1.2 };
+const WEAPON_NAME = { shell: 'Kanone', laser: 'Laser', rocket: 'Rakete', homing: 'Suchrakete', dyn: 'Dynamit' };
+const UNLIMITED = ['shell', 'laser'];
+const FIRE_CD = { shell: 0.7, laser: 0.3, rocket: 1.0, homing: 1.2, dyn: 1.2 };
 const SHOT = {
   shell:  { speed: 44, life: 2.2, y: 1.4,  dmg: 25 },
   rocket: { speed: 34, life: 3.0, y: 1.4,  dmg: 40 },
   homing: { speed: 26, life: 4.5, y: 1.4,  dmg: 40 },
   dyn:    { speed: 12, life: 6.0, y: 0.05, dmg: 0, fuse: 2.2 },
-  laser:  { speed: 70, life: 0.9, y: 1.5, dmg: 10 }
+  laser:  { speed: 70, life: 0.9, y: 1.4, dmg: 10 }
 };
 const PICKUP_KINDS = ['rocket', 'homing', 'dyn'];
 const PICKUP_AMMO = 3;
@@ -173,7 +174,7 @@ function createSoldier() {
   world.add(mesh);
   const p = randomSpawn();
   const s = {
-    name: 'Soldat', kills: 0, isPlayer: false, alive: true, respawn: 0,
+    name: 'Soldat', isSoldier: true, kills: 0, isPlayer: false, alive: true, respawn: 0,
     x: p.x, z: p.z, h: rnd(-PI, PI), fireCd: rnd(0, 1),
     tx: p.x, tz: p.z, wanderT: 0, mesh
   };
@@ -459,7 +460,7 @@ function botInput(t) {
       if (t.ammo.homing > 0) t.weapon = 'homing';
       else if (t.ammo.rocket > 0) t.weapon = 'rocket';
       else if (t.ammo.dyn > 0 && bd > 6 && bd < 12) t.weapon = 'dyn';
-      else t.weapon = 'shell';
+      else t.weapon = bd < 30 ? 'laser' : 'shell';
       inp.fire = true;
     }
   }
@@ -538,10 +539,10 @@ function updateWeaponBar() {
   if (!player) return;
   for (const btn of weaponBtns) {
     const w = btn.dataset.weapon;
-    const n = w === 'shell' ? '∞' : player.ammo[w];
-    btn.querySelector('b').textContent = n;
+    const unlimited = UNLIMITED.includes(w);
+    btn.querySelector('b').textContent = unlimited ? '∞' : player.ammo[w];
     btn.classList.toggle('selected', player.weapon === w);
-    btn.disabled = w !== 'shell' && player.ammo[w] <= 0;
+    btn.disabled = !unlimited && player.ammo[w] <= 0;
   }
 }
 document.getElementById('pauseBtn').addEventListener('click', togglePause);
@@ -563,7 +564,7 @@ window.addEventListener('keyup', e => { keys[e.code] = false; });
 
 // ---------- Waffen & Geschosse ----------
 function cycleWeapon(t) {
-  const list = ['shell', ...PICKUP_KINDS.filter(k => t.ammo[k] > 0)];
+  const list = ['shell', 'laser', ...PICKUP_KINDS.filter(k => t.ammo[k] > 0)];
   const i = list.indexOf(t.weapon);
   t.weapon = list[(i + 1) % list.length];
 }
@@ -602,7 +603,7 @@ function makeProjMesh(kind) {
 function fire(t) {
   if (!t.alive) return;
   let w = t.weapon;
-  if (w !== 'shell' && t.ammo[w] <= 0) { w = 'shell'; t.weapon = 'shell'; }
+  if (!UNLIMITED.includes(w) && t.ammo[w] <= 0) { w = 'shell'; t.weapon = 'shell'; }
   const s = SHOT[w];
   const sx = Math.sin(t.h);
   const sz = Math.cos(t.h);
@@ -612,7 +613,7 @@ function fire(t) {
     dx: sx, dz: sz, speed: s.speed, life: s.life, fuse: s.fuse || 0,
     owner: t, mesh: makeProjMesh(w)
   });
-  if (w !== 'shell') {
+  if (!UNLIMITED.includes(w)) {
     t.ammo[w]--;
     if (t.ammo[w] <= 0) t.weapon = 'shell';
   }
@@ -698,7 +699,7 @@ function checkHit(p) {
       return true;
     }
   }
-  if (p.kind !== 'laser') {
+  if (!p.owner.isSoldier) {
     for (const s of soldiers) {
       if (s.alive && Math.hypot(s.x - p.x, s.z - p.z) < 1.3) {
         killSoldier(s, p.owner);
@@ -845,7 +846,7 @@ const scoreEl = document.getElementById('score');
 function updateHud() {
   const p = player;
   hpEl.textContent = p.alive ? `❤ ${Math.max(0, Math.ceil(p.hp))}` : `💀 gleich wieder da (${Math.ceil(p.respawn)})`;
-  weaponEl.textContent = `Waffe: ${WEAPON_NAME[p.weapon]}${p.weapon !== 'shell' ? ` (${p.ammo[p.weapon]})` : ''}`;
+  weaponEl.textContent = `Waffe: ${WEAPON_NAME[p.weapon]}${UNLIMITED.includes(p.weapon) ? '' : ` (${p.ammo[p.weapon]})`}`;
   timerEl.textContent = formatTime(roundLeft);
   scoreEl.textContent = `Kills: ${p.kills}`;
   updateWeaponBar();
