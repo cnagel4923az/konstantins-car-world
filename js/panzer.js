@@ -305,10 +305,12 @@ function addPickup() {
     const z = rnd(-LIMIT + 4, LIMIT - 4);
     if (Math.hypot(x, z) < 8) continue;
     if (obstacles.some(o => Math.hypot(o.x - x, o.z - z) < 4)) continue;
-    const m = new THREE.Mesh(G.pickup, mat('#ffd23f'));
+    // Gut ein Drittel der Kisten sind Reparatursets (grün), der Rest Waffen (gelb)
+    const type = Math.random() < 0.35 ? 'repair' : 'weapon';
+    const m = new THREE.Mesh(G.pickup, mat(type === 'repair' ? '#2ecc71' : '#ffd23f'));
     m.position.set(x, 1.3, z);
     world.add(m);
-    pickups.push({ x, z, mesh: m, active: true, respawn: 0 });
+    pickups.push({ x, z, type, mesh: m, active: true, respawn: 0 });
     return;
   }
 }
@@ -573,6 +575,12 @@ function grantPickup(t, p) {
   p.active = false;
   p.mesh.visible = false;
   p.respawn = PICKUP_RESPAWN;
+  if (p.type === 'repair') {
+    // Reparaturset: Lebensenergie wieder auf 100 %
+    t.hp = MAX_HP;
+    if (t.isPlayer) showMsg(t.hp >= MAX_HP ? 'Repariert: 100 %' : 'Repariert!');
+    return;
+  }
   const kind = PICKUP_KINDS[Math.floor(Math.random() * PICKUP_KINDS.length)];
   t.ammo[kind] += PICKUP_AMMO;
   t.weapon = kind;
