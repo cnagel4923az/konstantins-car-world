@@ -61,13 +61,22 @@
       background: rgba(255,59,48,.92); color: #fff; font-size: clamp(18px, 3.4vmin, 26px); font-weight: 900;
       box-shadow: 0 6px 14px rgba(0,0,0,.35); touch-action: none; -webkit-tap-highlight-color: transparent;
     }
-    #weaponBtn {
-      position: fixed; right: calc(20px + var(--fire) * .25); bottom: calc(env(safe-area-inset-bottom) + 20px + var(--fire) + var(--gap));
-      width: calc(var(--fire) * .75); height: calc(var(--fire) * .75); border-radius: 50%; border: 0;
-      background: rgba(255,255,255,.92); font-size: clamp(22px, 4vmin, 32px); box-shadow: 0 4px 10px rgba(0,0,0,.3);
-      touch-action: manipulation;
-    }
     #fireBtn.active { transform: scale(.94); filter: brightness(1.2); }
+    #weaponBar {
+      position: fixed; right: 20px; bottom: calc(env(safe-area-inset-bottom) + 20px + var(--fire) + var(--gap));
+      display: flex; gap: 8px;
+    }
+    .wbtn {
+      position: relative; width: 62px; height: 62px; border-radius: 16px; border: 3px solid transparent;
+      background: rgba(255,255,255,.92); font-size: 26px; box-shadow: 0 4px 10px rgba(0,0,0,.3);
+      touch-action: manipulation; padding: 0;
+    }
+    .wbtn.selected { border-color: #222; }
+    .wbtn:disabled { opacity: .35; }
+    .wbtn b {
+      position: absolute; right: -4px; top: -6px; min-width: 22px; height: 22px; border-radius: 11px;
+      background: #3b82ff; color: #fff; font-size: 13px; line-height: 22px; text-align: center; padding: 0 5px;
+    }
 
     .hidden { display: none !important; }
     .overlay {
@@ -140,7 +149,12 @@
     <div id="stickKnob"></div>
   </div>
 
-  <button id="weaponBtn" aria-label="Waffe wechseln">💥</button>
+  <div id="weaponBar">
+    <button class="wbtn" data-weapon="shell" aria-label="Kanone">🔴<b>∞</b></button>
+    <button class="wbtn" data-weapon="rocket" aria-label="Rakete">🚀<b>0</b></button>
+    <button class="wbtn" data-weapon="homing" aria-label="Suchrakete">🎯<b>0</b></button>
+    <button class="wbtn" data-weapon="dyn" aria-label="Dynamit">🧨<b>0</b></button>
+  </div>
   <button id="fireBtn" aria-label="Schießen">FEUER</button>
 
   <div id="menu" class="overlay">

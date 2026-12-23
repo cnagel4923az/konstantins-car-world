@@ -4,7 +4,7 @@ window.__kcwLoaded = true;
 
 // ---------- Konstanten ----------
 const PI = Math.PI;
-const HALF = 90;                 // halbe Kantenlänge der Arena
+const HALF = 130;                 // halbe Kantenlänge der Arena
 const LIMIT = HALF - 2.5;        // Mittelpunkt-Grenze für Panzer
 const ROUND_TIME = 120;          // Sekunden pro Runde
 const BOT_COUNT = 3;
@@ -26,9 +26,9 @@ const SHOT = {
 const PICKUP_KINDS = ['rocket', 'homing', 'dyn'];
 const PICKUP_AMMO = 3;
 const PICKUP_RESPAWN = 8;
-const PICKUP_COUNT = 14;
-const CRATE_COUNT = 60;
-const ROCK_COUNT = 20;
+const PICKUP_COUNT = 24;
+const CRATE_COUNT = 120;
+const ROCK_COUNT = 40;
 
 // ---------- Hilfsfunktionen ----------
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -56,9 +56,9 @@ renderer.setSize(window.innerWidth, window.innerHeight, false);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#8fd8ff');
-scene.fog = new THREE.Fog('#8fd8ff', 150, 330);
+scene.fog = new THREE.Fog('#8fd8ff', 220, 480);
 
-const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 400);
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 600);
 scene.add(new THREE.HemisphereLight('#ffffff', '#6b8f3a', 1.1));
 const sun = new THREE.DirectionalLight('#ffffff', 0.9);
 sun.position.set(30, 60, 20);
@@ -348,9 +348,26 @@ fireBtn.addEventListener('pointerup', releaseFire);
 fireBtn.addEventListener('pointercancel', releaseFire);
 fireBtn.addEventListener('pointerleave', releaseFire);
 
-document.getElementById('weaponBtn').addEventListener('click', () => {
-  if (state === 'playing' && player) cycleWeapon(player);
+const weaponBtns = [...document.querySelectorAll('.wbtn')];
+weaponBtns.forEach(btn => {
+  btn.addEventListener('click', () => {
+    const w = btn.dataset.weapon;
+    if (!player || state !== 'playing') return;
+    if (w !== 'shell' && player.ammo[w] <= 0) { showMsg(`Keine ${WEAPON_NAME[w]} mehr`, 1); return; }
+    player.weapon = w;
+    updateWeaponBar();
+  });
 });
+function updateWeaponBar() {
+  if (!player) return;
+  for (const btn of weaponBtns) {
+    const w = btn.dataset.weapon;
+    const n = w === 'shell' ? '∞' : player.ammo[w];
+    btn.querySelector('b').textContent = n;
+    btn.classList.toggle('selected', player.weapon === w);
+    btn.disabled = w !== 'shell' && player.ammo[w] <= 0;
+  }
+}
 document.getElementById('pauseBtn').addEventListener('click', togglePause);
 document.getElementById('resumeBtn').addEventListener('click', togglePause);
 document.getElementById('resetBtn').addEventListener('click', startRound);
@@ -382,6 +399,7 @@ function grantPickup(t, p) {
   const kind = PICKUP_KINDS[Math.floor(Math.random() * PICKUP_KINDS.length)];
   t.ammo[kind] += PICKUP_AMMO;
   t.weapon = kind;
+  updateWeaponBar();
   if (t.isPlayer) showMsg(`Neu: ${WEAPON_NAME[kind]} (${PICKUP_AMMO})`);
 }
 
@@ -639,6 +657,7 @@ function updateHud() {
   weaponEl.textContent = `Waffe: ${WEAPON_NAME[p.weapon]}${p.weapon !== 'shell' ? ` (${p.ammo[p.weapon]})` : ''}`;
   timerEl.textContent = formatTime(roundLeft);
   scoreEl.textContent = `Kills: ${p.kills}`;
+  updateWeaponBar();
 }
 
 function update(dt) {
