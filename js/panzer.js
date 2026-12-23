@@ -4,7 +4,7 @@ window.__kcwLoaded = true;
 
 // ---------- Konstanten ----------
 const PI = Math.PI;
-const HALF = 56;                 // halbe Kantenlänge der Arena
+const HALF = 90;                 // halbe Kantenlänge der Arena
 const LIMIT = HALF - 2.5;        // Mittelpunkt-Grenze für Panzer
 const ROUND_TIME = 120;          // Sekunden pro Runde
 const BOT_COUNT = 3;
@@ -26,9 +26,9 @@ const SHOT = {
 const PICKUP_KINDS = ['rocket', 'homing', 'dyn'];
 const PICKUP_AMMO = 3;
 const PICKUP_RESPAWN = 8;
-const PICKUP_COUNT = 7;
-const CRATE_COUNT = 26;
-const ROCK_COUNT = 8;
+const PICKUP_COUNT = 14;
+const CRATE_COUNT = 60;
+const ROCK_COUNT = 20;
 
 // ---------- Hilfsfunktionen ----------
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -56,7 +56,7 @@ renderer.setSize(window.innerWidth, window.innerHeight, false);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#8fd8ff');
-scene.fog = new THREE.Fog('#8fd8ff', 90, 220);
+scene.fog = new THREE.Fog('#8fd8ff', 150, 330);
 
 const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 400);
 scene.add(new THREE.HemisphereLight('#ffffff', '#6b8f3a', 1.1));
@@ -186,7 +186,7 @@ function randomSpawn() {
     const z = rnd(-LIMIT + 6, LIMIT - 6);
     best = { x, z };
     if (obstacles.some(o => Math.hypot(o.x - x, o.z - z) < o.r + 5)) continue;
-    if (tanks.some(u => u.alive && Math.hypot(u.x - x, u.z - z) < 22)) continue;
+    if (tanks.some(u => u.alive && Math.hypot(u.x - x, u.z - z) < 40)) continue;
     return best;
   }
   return best;
