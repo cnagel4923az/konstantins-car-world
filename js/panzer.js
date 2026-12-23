@@ -214,13 +214,42 @@ function createTank(x, z, h, name, color, isPlayer) {
   mesh.rotation.y = h;
   world.add(mesh);
 
+  // Lebensanzeige über dem Panzer (Balken mit Zahl)
+  const hpCanvas = document.createElement('canvas');
+  hpCanvas.width = 128;
+  hpCanvas.height = 32;
+  const hpTex = new THREE.CanvasTexture(hpCanvas);
+  const hpSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: hpTex, depthTest: false, transparent: true }));
+  hpSprite.scale.set(4.2, 1.05, 1);
+  hpSprite.position.y = 3.4;
+  mesh.add(hpSprite);
+
   const t = {
     name, color, isPlayer, x, z, h, speed: 0,
     hp: MAX_HP, kills: 0, deaths: 0, alive: true, respawn: 0, fireCd: 0,
-    weapon: 'shell', ammo: { rocket: 0, homing: 0, dyn: 0 }, mesh
+    weapon: 'shell', ammo: { rocket: 0, homing: 0, dyn: 0 }, mesh,
+    hpCanvas, hpTex, hpShown: -1
   };
+  drawHp(t);
   tanks.push(t);
   return t;
+}
+
+function drawHp(t) {
+  const g = t.hpCanvas.getContext('2d');
+  const r = Math.max(0, t.hp) / MAX_HP;
+  g.clearRect(0, 0, 128, 32);
+  g.fillStyle = 'rgba(0,0,0,0.6)';
+  g.fillRect(0, 0, 128, 32);
+  g.fillStyle = r > 0.5 ? '#4caf50' : r > 0.25 ? '#ffc107' : '#f44336';
+  g.fillRect(3, 3, 122 * r, 26);
+  g.fillStyle = '#ffffff';
+  g.font = 'bold 19px sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(String(Math.ceil(Math.max(0, t.hp))), 64, 17);
+  t.hpTex.needsUpdate = true;
+  t.hpShown = Math.ceil(Math.max(0, t.hp));
 }
 
 function respawnTank(t) {
@@ -632,6 +661,7 @@ function updateTank(t, dt, inp) {
 
   t.mesh.position.set(t.x, 0, t.z);
   t.mesh.rotation.y = t.h;
+  if (Math.ceil(Math.max(0, t.hp)) !== t.hpShown) drawHp(t);
 
   if (inp.fire && t.fireCd <= 0) fire(t);
 }
@@ -721,12 +751,19 @@ function showMenu() {
 }
 
 function startRound() {
-  buildWorld(false);
-  state = 'playing';
-  roundLeft = ROUND_TIME;
-  fireHeld = false;
-  showOverlay(null);
-  showMsg('Los!', 1.2);
+  try {
+    showOverlay(null);
+    buildWorld(false);
+    state = 'playing';
+    roundLeft = ROUND_TIME;
+    fireHeld = false;
+    showMsg('Los!', 1.2);
+  } catch (err) {
+    console.error(err);
+    state = 'menu';
+    showOverlay('menu');
+    showMsg('Fehler: ' + err.message, 5);
+  }
 }
 
 function togglePause() {

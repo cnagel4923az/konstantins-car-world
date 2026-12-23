@@ -121,7 +121,8 @@
     var lastTouchEnd = 0;
     document.addEventListener('touchend', function (e) {
       var now = Date.now();
-      if (now - lastTouchEnd < 350) e.preventDefault();
+      var onButton = e.target && e.target.closest && e.target.closest('button, a, .swatch');
+      if (!onButton && now - lastTouchEnd < 350) e.preventDefault();
       lastTouchEnd = now;
     }, { passive: false });
   </script>
