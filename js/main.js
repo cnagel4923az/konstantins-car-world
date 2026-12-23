@@ -130,6 +130,27 @@ function nearestTrack(x, z) {
 }
 const distanceToTrack = (x, z) => nearestTrack(x, z).dist;
 
+// Richtungspfeile auf dem Wasser (zeigen die Fahrtrichtung)
+const arrowShape = new THREE.Shape();
+arrowShape.moveTo(0, 1.8);
+arrowShape.lineTo(1.6, 0);
+arrowShape.lineTo(0.8, 0);
+arrowShape.lineTo(0, 1.0);
+arrowShape.lineTo(-0.8, 0);
+arrowShape.lineTo(-1.6, 0);
+arrowShape.closePath();
+const arrowGeo = new THREE.ShapeGeometry(arrowShape);
+arrowGeo.rotateX(Math.PI / 2);
+const arrowMat = new THREE.MeshStandardMaterial({
+  color: '#ffffff', emissive: '#88ccff', transparent: true, opacity: 0.8, side: THREE.DoubleSide
+});
+for (let i = 5; i < N; i += 12) {
+  const arrow = new THREE.Mesh(arrowGeo, arrowMat);
+  arrow.position.set(samples[i].x, 0.1, samples[i].z);
+  arrow.rotation.y = Math.atan2(tangents[i].x, tangents[i].z);
+  scene.add(arrow);
+}
+
 // Sprungschanzen (gelbe Pads)
 const padMat = new THREE.MeshStandardMaterial({ color: '#ffd60a', emissive: '#7a5b00' });
 const pads = PAD_INDICES.map((i) => {
@@ -365,7 +386,7 @@ function createKart({ color, name, isPlayer, grid }) {
     boostTimer: 0, miniBoostTimer: 0, shieldTimer: 0, padCool: 0, air: 0, hitTimer: 0, rammedTimer: 0,
     drifting: false, driftTime: 0, driftDir: 0,
     reverseTimer: 0, reverseSteer: 0, stuckTimer: 0,
-    item: null, aiFactor: isPlayer ? 1 : randomInRange(0.98, 1.08), aiItemTimer: randomInRange(1, 2.5),
+    item: null, aiFactor: isPlayer ? 1 : randomInRange(1.0, 1.1), aiItemTimer: randomInRange(0.5, 1.5),
     finished: false, finishTime: 0
   };
 }
@@ -616,7 +637,13 @@ function aiControl(k, dt) {
   }
   const look = Math.round(12 + k.speed * 0.35);
   const target = samples[(k.idx + look) % N];
-  const desired = Math.atan2(target.x - k.x, target.z - k.z);
+  // Verfolgung: Ist der Spieler in der Nähe, fahren die Gegner direkt auf ihn zu
+  let tx = target.x, tz = target.z;
+  if (player && player !== k && !player.finished && Math.hypot(player.x - k.x, player.z - k.z) < 25) {
+    tx = player.x;
+    tz = player.z;
+  }
+  const desired = Math.atan2(tx - k.x, tz - k.z);
   const err = wrapAngle(desired - k.heading);
   const steer = clamp(-err * 2.4, -1, 1);
   const gas = !k.finished && (Math.abs(err) < 1.1 || k.speed < 12);
@@ -634,7 +661,7 @@ function aiControl(k, dt) {
   if (k.item) {
     k.aiItemTimer -= dt;
     if (k.aiItemTimer <= 0) {
-      k.aiItemTimer = 0.8;
+      k.aiItemTimer = 0.5;
       const ahead = karts.some((o) => {
         if (o === k || o.finished) return false;
         const f = forwardDot(k, o);
@@ -649,11 +676,11 @@ function aiControl(k, dt) {
         if (o === k) return false;
         return Math.hypot(o.x - k.x, o.z - k.z) < 12;
       });
-      if ((k.item === 'rocket' || k.item === 'homing') && (ahead || Math.random() < 0.1)) useItem(k);
-      else if (k.item === 'egg' && (behind || Math.random() < 0.05)) useItem(k);
-      else if (k.item === 'mine' && (near || Math.random() < 0.05)) useItem(k);
-      else if (k.item === 'shield' && (behind || Math.random() < 0.05)) useItem(k);
-      else if (k.item === 'boost' && Math.random() < 0.4) useItem(k);
+      if ((k.item === 'rocket' || k.item === 'homing') && (ahead || Math.random() < 0.25)) useItem(k);
+      else if (k.item === 'egg' && (behind || Math.random() < 0.12)) useItem(k);
+      else if (k.item === 'mine' && (near || Math.random() < 0.12)) useItem(k);
+      else if (k.item === 'shield' && (behind || Math.random() < 0.1)) useItem(k);
+      else if (k.item === 'boost' && Math.random() < 0.5) useItem(k);
     }
   }
   return { steer, gas, brake: false };
