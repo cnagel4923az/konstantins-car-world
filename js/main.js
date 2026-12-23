@@ -328,7 +328,7 @@ function createKart({ color, name, isPlayer, grid }) {
     idx: startIdx, prevIdx: startIdx,
     progress: startIdx > N / 2 ? startIdx - N : startIdx,
     onRoad: true, wheelSpin: 0, spinAngle: 0, spinTimer: 0,
-    boostTimer: 0, miniBoostTimer: 0, shieldTimer: 0, padCool: 0, air: 0, hitTimer: 0,
+    boostTimer: 0, miniBoostTimer: 0, shieldTimer: 0, padCool: 0, air: 0, hitTimer: 0, rammedTimer: 0,
     drifting: false, driftTime: 0, driftDir: 0,
     item: null, aiFactor: isPlayer ? 1 : randomInRange(0.98, 1.08), aiItemTimer: randomInRange(1, 2.5),
     finished: false, finishTime: 0
@@ -596,6 +596,7 @@ function updateKart(k, dt, ctrl) {
   k.shieldTimer = Math.max(0, k.shieldTimer - dt);
   k.padCool = Math.max(0, k.padCool - dt);
   k.hitTimer = Math.max(0, k.hitTimer - dt);
+  k.rammedTimer = Math.max(0, k.rammedTimer - dt);
 
   const near = nearestTrack(k.x, k.z);
   let d = near.idx - k.prevIdx;
@@ -759,8 +760,22 @@ function updateRace(dt) {
         const push = (minD - d) / 2;
         a.x -= (dx / d) * push; a.z -= (dz / d) * push;
         b.x += (dx / d) * push; b.z += (dz / d) * push;
-        a.speed *= 0.98;
-        b.speed *= 0.98;
+        const diff = a.speed - b.speed;
+        if (Math.abs(diff) > 6) {
+          // Der schnellere Wagen rammt den langsameren
+          const victim = diff > 0 ? b : a;
+          const rammer = diff > 0 ? a : b;
+          if (victim.rammedTimer <= 0) {
+            victim.spinTimer = Math.max(victim.spinTimer, 0.9);
+            victim.speed *= 0.4;
+            victim.rammedTimer = 1.5;
+            if (victim.isPlayer) victim.hitTimer = 0.3;
+            rammer.speed *= 0.93;
+          }
+        } else {
+          a.speed *= 0.97;
+          b.speed *= 0.97;
+        }
       }
     }
   }
