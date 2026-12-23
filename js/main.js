@@ -2,7 +2,7 @@ import * as THREE from '../vendor/three.module.js';
 
 // ---------- Konstanten ----------
 const TRACK_SAMPLES = 300;
-const ROAD_HALF = 7;
+const RIVER_HALF = 9;             // halbe Flussbreite
 const LAPS = 2;
 const AI_COUNT = 3;
 const SAVE_KEY = 'konstantins-car-world-v2';
@@ -10,8 +10,7 @@ const KART_COLORS = ['#ff3b3b', '#3b82ff', '#ffd60a', '#34c759', '#ff9500', '#b1
 const AI_NAMES = ['Blitz', 'Turbo', 'Flitzer'];
 const ITEM_ICONS = { boost: '🍄', shield: '🛡️', rocket: '🚀', homing: '🎯', egg: '🥚', mine: '💣' };
 const ITEM_TYPES = Object.keys(ITEM_ICONS);
-const ROAD_MAX = 34;          // m/s
-const GRASS_MAX = 14;         // m/s
+const WATER_MAX = 32;         // m/s
 const AIR_TIME = 1.0;         // s
 const AIR_PEAK = 2.2;         // m
 const ROCKET_SPEED = 60;      // m/s
@@ -107,20 +106,13 @@ function buildRibbon(halfWidth, y, material) {
   return new THREE.Mesh(geo, material);
 }
 
-scene.add(buildRibbon(ROAD_HALF + 1.2, 0.03, new THREE.MeshStandardMaterial({ color: '#ff4d6d' })));
-scene.add(buildRibbon(ROAD_HALF, 0.06, new THREE.MeshStandardMaterial({ color: '#3a3f4a', roughness: 0.9 })));
-
-const dashMat = new THREE.MeshStandardMaterial({ color: '#ffffff' });
-const dashGeo = new THREE.BoxGeometry(0.5, 0.05, 4);
-for (let i = 0; i < N; i += 6) {
-  const dash = new THREE.Mesh(dashGeo, dashMat);
-  dash.position.set(samples[i].x, 0.08, samples[i].z);
-  dash.rotation.y = Math.atan2(tangents[i].x, tangents[i].z);
-  scene.add(dash);
-}
+const sandMat = new THREE.MeshStandardMaterial({ color: '#f2d38a', roughness: 1 });
+const waterMat = new THREE.MeshStandardMaterial({ color: '#2b9be0', roughness: 0.25, metalness: 0.05 });
+scene.add(buildRibbon(RIVER_HALF + 2.2, 0.02, sandMat));
+scene.add(buildRibbon(RIVER_HALF, 0.06, waterMat));
 
 const startLine = new THREE.Mesh(
-  new THREE.BoxGeometry(ROAD_HALF * 2, 0.06, 1.2),
+  new THREE.BoxGeometry(RIVER_HALF * 2, 0.06, 1.2),
   new THREE.MeshStandardMaterial({ color: '#ffffff' })
 );
 startLine.position.set(samples[0].x, 0.1, samples[0].z);
@@ -141,7 +133,7 @@ const distanceToTrack = (x, z) => nearestTrack(x, z).dist;
 // Sprungschanzen (gelbe Pads)
 const padMat = new THREE.MeshStandardMaterial({ color: '#ffd60a', emissive: '#7a5b00' });
 const pads = PAD_INDICES.map((i) => {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(ROAD_HALF * 1.6, 0.12, 5), padMat);
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(RIVER_HALF * 1.6, 0.12, 5), padMat);
   mesh.position.set(samples[i].x, 0.15, samples[i].z);
   mesh.rotation.y = Math.atan2(tangents[i].x, tangents[i].z);
   scene.add(mesh);
@@ -173,7 +165,7 @@ for (let i = 0; i < 45; i++) {
   let x, z, tries = 0;
   do {
     x = randomInRange(-600, 600); z = randomInRange(-600, 600); tries++;
-  } while (distanceToTrack(x, z) < ROAD_HALF + 30 && tries < 50);
+  } while (distanceToTrack(x, z) < RIVER_HALF + 30 && tries < 50);
   const hill = new THREE.Mesh(new THREE.SphereGeometry(randomInRange(14, 34), 20, 14), hillMats[i % hillMats.length]);
   hill.position.set(x, 0, z);
   hill.scale.y = randomInRange(0.3, 0.6);
@@ -190,8 +182,8 @@ for (let i = 0; i < 160; i++) {
   let x, z, tries = 0;
   do {
     x = randomInRange(-560, 560); z = randomInRange(-560, 560); tries++;
-  } while (distanceToTrack(x, z) < ROAD_HALF + 8 && tries < 50);
-  if (distanceToTrack(x, z) < ROAD_HALF + 8) continue;
+  } while (distanceToTrack(x, z) < RIVER_HALF + 8 && tries < 50);
+  if (distanceToTrack(x, z) < RIVER_HALF + 8) continue;
   const tree = new THREE.Group();
   const trunk = new THREE.Mesh(trunkGeo, trunkMat);
   trunk.position.y = 2;
@@ -208,8 +200,8 @@ for (let i = 0; i < 40; i++) {
   let x, z, tries = 0;
   do {
     x = randomInRange(-500, 500); z = randomInRange(-500, 500); tries++;
-  } while (distanceToTrack(x, z) < ROAD_HALF + 4 && tries < 50);
-  if (distanceToTrack(x, z) < ROAD_HALF + 4) continue;
+  } while (distanceToTrack(x, z) < RIVER_HALF + 4 && tries < 50);
+  if (distanceToTrack(x, z) < RIVER_HALF + 4) continue;
   const s = randomInRange(1.2, 2.6);
   const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), rockMat);
   rock.position.set(x, s * 0.5, z);
@@ -224,51 +216,68 @@ for (let i = 25; i < N; i += 37) {
   const lateral = ((i * 7) % 9) - 4;
   const x = samples[i].x - t.z * lateral;
   const z = samples[i].z + t.x * lateral;
-  const crate = new THREE.Mesh(
-    new THREE.BoxGeometry(2.2, 2.2, 2.2),
+  const buoy = new THREE.Group();
+  const buoyBody = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.9, 1.1, 2.2, 12),
     new THREE.MeshStandardMaterial({ color: crateColors[i % crateColors.length] })
   );
-  crate.position.set(x, 1.1, z);
-  crate.rotation.y = random() * Math.PI;
-  scene.add(crate);
+  buoyBody.position.y = 0.3;
+  const buoyTop = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), new THREE.MeshStandardMaterial({ color: '#ffffff' }));
+  buoyTop.position.y = 1.7;
+  buoy.add(buoyBody, buoyTop);
+  buoy.position.set(x, 0, z);
+  scene.add(buoy);
   obstacles.push({ x, z, r: 1.6 });
 }
 
 // ---------- Karts ----------
-function buildCar(color) {
+function buildBoat(color) {
   const root = new THREE.Group();
-  const paint = new THREE.MeshStandardMaterial({ color, roughness: 0.35, metalness: 0.1 });
-  const dark = new THREE.MeshStandardMaterial({ color: '#222831' });
-  const glass = new THREE.MeshStandardMaterial({ color: '#a7e8ff', roughness: 0.1, metalness: 0.2 });
-  const lightMat = new THREE.MeshStandardMaterial({ color: '#fff7a1', emissive: '#ffe066' });
+  const paint = new THREE.MeshStandardMaterial({ color, roughness: 0.4 });
+  const wood = new THREE.MeshStandardMaterial({ color: '#c98b4b', roughness: 0.8 });
+  const dark = new THREE.MeshStandardMaterial({ color: '#2b2f36' });
+  const bumper = new THREE.MeshStandardMaterial({ color: '#ffd60a', emissive: '#4a3a00' });
+  const canopy = new THREE.MeshStandardMaterial({ color: '#ffffff' });
 
-  const body = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.75, 4.2), paint);
-  body.position.y = 0.9;
-  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.7, 2.0), glass);
-  cabin.position.set(0, 1.6, -0.2);
-  const spoiler = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.12, 0.6), paint);
-  spoiler.position.set(0, 1.75, -2.0);
-  root.add(body, cabin, spoiler);
+  // Rumpf mit spitzem Bug (zeigt nach +z)
+  const shape = new THREE.Shape();
+  shape.moveTo(-1.3, 0);
+  shape.lineTo(1.3, 0);
+  shape.lineTo(1.3, 3.0);
+  shape.lineTo(0, 4.6);
+  shape.lineTo(-1.3, 3.0);
+  shape.closePath();
+  const hullGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.9, bevelEnabled: false });
+  hullGeo.rotateX(Math.PI / 2);
+  hullGeo.translate(0, 0.9, -2.3);
+  root.add(new THREE.Mesh(hullGeo, paint));
 
-  for (const sx of [-0.7, 0.7]) {
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.45, 0.12), dark);
-    post.position.set(sx, 1.45, -1.95);
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.12, 4.2), wood);
+  deck.position.set(0, 0.96, -0.1);
+  root.add(deck);
+
+  // Sonnendach über dem Heck
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.12, 2.0), canopy);
+  roof.position.set(0, 2.2, -1.2);
+  root.add(roof);
+  for (const [px, pz] of [[-1, -0.2], [1, -0.2], [-1, -2.1], [1, -2.1]]) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.3, 0.12), dark);
+    post.position.set(px, 1.5, pz);
     root.add(post);
-    const light = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8), lightMat);
-    light.position.set(sx, 1.0, 2.12);
-    root.add(light);
   }
 
-  const wheelGeo = new THREE.CylinderGeometry(0.62, 0.62, 0.55, 18);
-  wheelGeo.rotateZ(Math.PI / 2);
-  const wheels = [];
-  for (const [wx, wz] of [[-1.25, 1.4], [1.25, 1.4], [-1.25, -1.4], [1.25, -1.4]]) {
-    const w = new THREE.Mesh(wheelGeo, dark);
-    w.position.set(wx, 0.62, wz);
-    root.add(w);
-    wheels.push(w);
+  // Rammbock am Bug: gelbe Stoßstange
+  const bumperGeo = new THREE.CylinderGeometry(0.22, 0.22, 2.8, 12);
+  bumperGeo.rotateZ(Math.PI / 2);
+  const bumperBar = new THREE.Mesh(bumperGeo, bumper);
+  bumperBar.position.set(0, 0.5, 2.5);
+  root.add(bumperBar);
+  for (const sx of [-1.4, 1.4]) {
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8), bumper);
+    knob.position.set(sx, 0.5, 2.5);
+    root.add(knob);
   }
-  return { root, wheels };
+  return { root, wheels: [] };
 }
 
 const rocketGeo = new THREE.CylinderGeometry(0.35, 0.35, 2.2, 10);
@@ -330,7 +339,7 @@ const game = {
 };
 
 function createKart({ color, name, isPlayer, grid }) {
-  const { root, wheels } = buildCar(color);
+  const { root, wheels } = buildBoat(color);
   const shield = new THREE.Mesh(
     new THREE.SphereGeometry(2.6, 16, 12),
     new THREE.MeshStandardMaterial({ color: '#7fd7ff', transparent: true, opacity: 0.35 })
@@ -372,7 +381,7 @@ function clearRace() {
 
 function buildPreview() {
   if (previewRoot) scene.remove(previewRoot);
-  previewRoot = buildCar(save.car).root;
+  previewRoot = buildBoat(save.car).root;
   previewRoot.position.set(samples[0].x, 0, samples[0].z);
   previewRoot.rotation.y = START_HEADING;
   scene.add(previewRoot);
@@ -666,7 +675,7 @@ function updateKart(k, dt, ctrl) {
   k.progress += d;
   k.prevIdx = near.idx;
   k.idx = near.idx;
-  k.onRoad = near.dist < ROAD_HALF + 1.5;
+  k.onRoad = near.dist < RIVER_HALF + 1.5;
 
   let c = ctrl;
   if (k.spinTimer > 0) {
@@ -678,7 +687,7 @@ function updateKart(k, dt, ctrl) {
   }
 
   const boosted = k.boostTimer > 0 || k.miniBoostTimer > 0;
-  const maxSpeed = (k.onRoad ? ROAD_MAX : GRASS_MAX) * k.aiFactor * (boosted ? 1.25 : 1);
+  const maxSpeed = WATER_MAX * k.aiFactor * (boosted ? 1.25 : 1);
 
   // Drift: Bremse + Lenken, beim Loslassen Extra-Schub
   if (!k.drifting && c.brake && Math.abs(c.steer) > 0.4 && k.speed > 12) {
@@ -702,7 +711,6 @@ function updateKart(k, dt, ctrl) {
   else k.speed += 5 * dt;                       // Rollen: zurück zum Stillstand
   if (c.brake && !k.drifting && k.speed > 0) k.speed = Math.max(0, k.speed - 38 * dt);
   if (c.reverse) k.speed -= (k.speed > 0.5 ? 38 : 14) * dt;
-  if (!k.onRoad) k.speed -= Math.sign(k.speed) * 10 * dt;
   if (k.speed > maxSpeed) k.speed = Math.max(maxSpeed, k.speed - 15 * dt);
   k.speed = clamp(k.speed, -10, 60);
 
@@ -728,6 +736,35 @@ function updateKart(k, dt, ctrl) {
       k.z += (dz / dd) * push;
       if (k.speed > 8) k.hitTimer = 0.25;
       k.speed *= 0.35;
+    }
+  }
+
+  // Ufer: unsichtbare Wand, an der das Boot abprallt und zurückgeschoben wird
+  {
+    const t = tangents[near.idx];
+    const nx = -t.z, nz = t.x;
+    const sp = samples[near.idx];
+    const lat = (k.x - sp.x) * nx + (k.z - sp.z) * nz;
+    const limit = RIVER_HALF - 1.2;
+    if (Math.abs(lat) > limit) {
+      const side = Math.sign(lat);
+      const back = lat - side * limit;
+      k.x -= nx * back;
+      k.z -= nz * back;
+      const dir = Math.sign(k.speed) || 1;
+      let vx = Math.sin(k.heading) * k.speed;
+      let vz = Math.cos(k.heading) * k.speed;
+      const vn = vx * nx + vz * nz;
+      if (vn * side > 0) {
+        vx -= 1.6 * vn * nx;   // Abprallen mit Rückstoß
+        vz -= 1.6 * vn * nz;
+        const mag = Math.hypot(vx, vz);
+        if (mag > 0.01) {
+          k.heading = dir > 0 ? Math.atan2(vx, vz) : Math.atan2(-vx, -vz);
+          k.speed = mag * dir * 0.8;
+        }
+        if (k.isPlayer) k.hitTimer = 0.2;
+      }
     }
   }
 
@@ -927,7 +964,7 @@ function updateCamera(dt, now) {
   lookTarget.set(player.x + forward.x * 4, 1.6 + player.y, player.z + forward.z * 4);
   camera.lookAt(lookTarget);
 
-  const targetFov = 60 + (player.speed / ROAD_MAX) * 10 + (player.boostTimer > 0 ? 8 : 0);
+  const targetFov = 60 + (player.speed / WATER_MAX) * 10 + (player.boostTimer > 0 ? 8 : 0);
   camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 3);
   camera.updateProjectionMatrix();
 }

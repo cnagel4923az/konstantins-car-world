@@ -1,6 +1,6 @@
-# Konstantins Car World
+# Konstantins Boot-Rennen
 
-Mario-Kart-artiges 3D-Rennspiel als Web-App für iPhone und iPad.
+Boots-Rennen auf dem Fluss als Web-App für iPhone und iPad. Am Ufer prallst du ab.
 
 ## Spielen
 
