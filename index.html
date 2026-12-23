@@ -14,7 +14,7 @@
   <style>
     * { box-sizing: border-box; }
     html, body {
-      margin: 0; height: 100%; overflow: hidden;
+      margin: 0; height: 100%; overflow: hidden; touch-action: none;
       background: #8fd8ff; font-family: -apple-system, system-ui, sans-serif;
       -webkit-user-select: none; user-select: none;
       -webkit-touch-callout: none; overscroll-behavior: none;
@@ -107,6 +107,19 @@
   </style>
   <script>
     // Zeigt Fehler direkt im Bild an, falls das Spiel nicht startet (z. B. auf älteren iPads)
+    // Verhindert Pinch-Zoom und Doppeltipp-Zoom in Safari, damit das Spiel nicht verrutscht
+    ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (t) {
+      document.addEventListener(t, function (e) { e.preventDefault(); }, { passive: false });
+    });
+    document.addEventListener('touchmove', function (e) {
+      if (e.touches.length > 1) e.preventDefault();
+    }, { passive: false });
+    var lastTouchEnd = 0;
+    document.addEventListener('touchend', function (e) {
+      var now = Date.now();
+      if (now - lastTouchEnd < 350) e.preventDefault();
+      lastTouchEnd = now;
+    }, { passive: false });
     // Lädt das Spielskript nicht (z. B. wegen einer älteren Safari-Version), zeigt diese Prüfung eine Meldung
     setTimeout(function () {
       if (!window.__kcwLoaded) {
@@ -163,7 +176,7 @@
       <div id="colorRow"></div>
       <p id="menuStats"></p>
       <button id="startBtn" class="primary">Rennen starten</button>
-      <p style="font-size:12px;color:#999">Version 1299124</p>
+      <p style="font-size:12px;color:#999">Version 2b1c7e9</p>
       <p style="font-size:14px;color:#666">Lenken links · Gas und Bremse rechts · Item über dem Gas. Mit Bremse und Lenken driftest du, beim Loslassen gibt es einen Extra-Schub.</p>
     </div>
   </div>
@@ -186,6 +199,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=1299124"></script>
+  <script type="module" src="js/main.js?v=2b1c7e9"></script>
 </body>
 </html>
