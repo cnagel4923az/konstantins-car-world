@@ -748,7 +748,8 @@ function updateKart(k, dt, ctrl) {
     const limit = RIVER_HALF - 1.2;
     if (Math.abs(lat) > limit) {
       const side = Math.sign(lat);
-      const back = lat - side * limit;
+      // Sanft zurückschieben statt hart zu setzen
+      const back = (lat - side * limit) * Math.min(1, dt * 5);
       k.x -= nx * back;
       k.z -= nz * back;
       const dir = Math.sign(k.speed) || 1;
@@ -756,12 +757,13 @@ function updateKart(k, dt, ctrl) {
       let vz = Math.cos(k.heading) * k.speed;
       const vn = vx * nx + vz * nz;
       if (vn * side > 0) {
-        vx -= 1.6 * vn * nx;   // Abprallen mit Rückstoß
-        vz -= 1.6 * vn * nz;
+        // Weicher Abprall: nur wenig Rückstoß, der Großteil des Schwungs bleibt erhalten
+        vx -= 1.15 * vn * nx;
+        vz -= 1.15 * vn * nz;
         const mag = Math.hypot(vx, vz);
         if (mag > 0.01) {
           k.heading = dir > 0 ? Math.atan2(vx, vz) : Math.atan2(-vx, -vz);
-          k.speed = mag * dir * 0.8;
+          k.speed = mag * dir * 0.92;
         }
         if (k.isPlayer) k.hitTimer = 0.2;
       }
