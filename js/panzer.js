@@ -391,12 +391,6 @@ function createTank(x, z, h, name, color, isPlayer) {
   return t;
 }
 
-function toggleDive(t) {
-  if (!t.alive) return;
-  t.under = !t.under;
-  if (t.isPlayer) showMsg(t.under ? 'Tunnel bohren!' : 'Auftauchen!', 1.2);
-}
-
 function addTunnelDot(x, z) {
   const m = new THREE.Mesh(G.tunnelDot, mat('#5a3d22'));
   m.position.set(x, 0.05, z);
@@ -597,7 +591,6 @@ window.addEventListener('keydown', e => {
   keys[e.code] = true;
   if (e.code === 'Space') e.preventDefault();
   if ((e.code === 'KeyE' || e.code === 'KeyQ') && !e.repeat && state === 'playing' && player) cycleWeapon(player);
-  if (e.code === 'KeyT' && !e.repeat && state === 'playing' && player) toggleDive(player);
   if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
 });
 window.addEventListener('keyup', e => { keys[e.code] = false; });
@@ -909,7 +902,7 @@ function updateTank(t, dt, inp) {
   t.mesh.position.set(t.x, -DIVE_TARGET_DEPTH * t.depth, t.z);
   t.mesh.rotation.y = t.h;
   t.hpSprite.visible = onSurface;
-  if (t.under && t.depth > 0.9 && Math.hypot(t.x - t.dotX, t.z - t.dotZ) > 2.2) {
+  if (Math.abs(t.speed) > 1 && Math.hypot(t.x - t.dotX, t.z - t.dotZ) > 2.2) {
     addTunnelDot(t.x, t.z);
     t.dotX = t.x;
     t.dotZ = t.z;
@@ -934,14 +927,8 @@ const weaponEl = document.getElementById('weapon');
 const timerEl = document.getElementById('timer');
 const scoreEl = document.getElementById('score');
 
-const diveBtnEl = document.getElementById('diveBtn');
-diveBtnEl.addEventListener('click', () => {
-  if (state === 'playing' && player) toggleDive(player);
-});
-
 function updateHud() {
   const p = player;
-  diveBtnEl.textContent = p.under ? 'Auftauchen' : 'Abtauchen';
   hpEl.textContent = p.alive ? `❤ ${Math.max(0, Math.ceil(p.hp))}` : `💀 gleich wieder da (${Math.ceil(p.respawn)})`;
   weaponEl.textContent = `Waffe: ${WEAPON_NAME[p.weapon]}${UNLIMITED.includes(p.weapon) ? '' : ` (${p.ammo[p.weapon]})`}`;
   timerEl.textContent = formatTime(roundLeft);
@@ -966,13 +953,6 @@ function update(dt) {
       t.respawn -= dt;
       if (t.respawn <= 0) respawnTank(t);
       continue;
-    }
-    if (!t.isPlayer) {
-      t.diveCD -= dt;
-      if (t.diveCD <= 0) {
-        toggleDive(t);
-        t.diveCD = rnd(5, 10);
-      }
     }
     const inp = t.isPlayer ? playerInput() : botInput(t);
     updateTank(t, dt, inp);
