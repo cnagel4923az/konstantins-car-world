@@ -33,8 +33,9 @@ const PICKUP_COUNT = 24;
 const CRATE_COUNT = 120;
 const ROCK_COUNT = 40;
 const SOLDIER_COUNT = 14;
-const UNDER_SPEED = 1.3;      // Tempo unter der Erde
-const DIVE_TARGET_DEPTH = 3.0;
+const PENDULUM_H = 11;         // Aufhängung der Abrissbirne (Haken oben)
+const PENDULUM_LEN = 9;        // Kettenlänge: unterste Kugel-Mitte bei 2 Metern
+const PENDULUM_COUNT = 2;
 
 // ---------- Hilfsfunktionen ----------
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -111,6 +112,9 @@ const G = {
   dome: new THREE.SphereGeometry(0.8, 12, 8),
   skid: new THREE.BoxGeometry(2.6, 0.3, 4.0),
   tunnelDot: new THREE.CircleGeometry(1.1, 12).rotateX(-PI / 2),
+  pole: new THREE.CylinderGeometry(0.4, 0.4, PENDULUM_H, 8),
+  chain: new THREE.CylinderGeometry(0.08, 0.08, 1, 6),
+  ball: new THREE.SphereGeometry(1.3, 14, 10),
   camo: new THREE.BoxGeometry(1.4, 0.05, 0.7),
   turretBox: new THREE.BoxGeometry(2.0, 0.9, 2.2)
 };
@@ -125,6 +129,7 @@ let projectiles = [];
 let effects = [];
 let soldiers = [];
 let tunnelDots = [];
+let wreckers = [];
 let player = null;
 let roundLeft = ROUND_TIME;
 let menuAngle = 0;
@@ -141,6 +146,7 @@ function buildWorld(menu) {
   effects = [];
   soldiers = [];
   tunnelDots = [];
+  wreckers = [];
 
   const ground = new THREE.Mesh(G.ground, mat('#7ed957'));
   ground.rotation.x = -PI / 2;
@@ -172,6 +178,79 @@ function buildWorld(menu) {
     }
   }
   for (let i = 0; i < SOLDIER_COUNT; i++) createSoldier();
+  for (let i = 0; i < PENDULUM_COUNT; i++) createWreckingBall();
+}
+
+// Pendel-Abrissbirne: hängt an einem Haken hoch oben und schwingt durch die Arena
+function createWreckingBall() {
+  let p = null;
+  for (let tries = 0; tries < 60; tries++) {
+    const x = rnd(-LIMIT + 12, LIMIT - 12);
+    const z = rnd(-LIMIT + 12, LIMIT - 12);
+    if (Math.hypot(x, z) < 16) continue;
+    if (obstacles.some(o => Math.hypot(o.x - x, o.z - z) < o.r + 8)) continue;
+    p = { x, z };
+    break;
+  }
+  if (!p) return;
+  const alpha = rnd(0, PI * 2);
+  const pivot = new THREE.Group();
+  pivot.position.set(p.x, PENDULUM_H, p.z);
+  pivot.rotation.y = alpha;
+  world.add(pivot);
+  const pole = new THREE.Mesh(G.pole, mat('#777777'));
+  pole.position.set(0, -PENDULUM_H / 2, 0);
+  pivot.add(pole);
+  const arm = new THREE.Group();
+  pivot.add(arm);
+  const chain = new THREE.Mesh(G.chain, mat('#999999'));
+  chain.position.set(0, -PENDULUM_LEN / 2, 0);
+  chain.scale.set(1, PENDULUM_LEN, 1);
+  arm.add(chain);
+  const ball = new THREE.Mesh(G.ball, mat('#333333'));
+  ball.position.set(0, -PENDULUM_LEN, 0);
+  arm.add(ball);
+  // Der Pfosten ist ein Hindernis
+  obstacles.push({ kind: 'pole', x: p.x, z: p.z, r: 0.9, hp: 99, mesh: pole });
+  wreckers.push({
+    px: p.x, pz: p.z, alpha, arm,
+    time: rnd(0, 6), amp: rnd(0.9, 1.3), omega: rnd(0.8, 1.1),
+    hitCD: new Map()
+  });
+}
+
+function updateWreckers(dt) {
+  for (const w of wreckers) {
+    w.time += dt;
+    const th = w.amp * Math.sin(w.omega * w.time);
+    w.arm.rotation.z = th;
+    const horiz = PENDULUM_LEN * Math.sin(th);
+    const bx = w.px + horiz * Math.cos(w.alpha);
+    const bz = w.pz - horiz * Math.sin(w.alpha);
+    const by = PENDULUM_H - PENDULUM_LEN * Math.cos(th);
+    for (const t of tanks) {
+      if (!t.alive || t.under) continue;
+      const cd = w.hitCD.get(t) || 0;
+      if (cd > 0) { w.hitCD.set(t, cd - dt); continue; }
+      if (Math.hypot(t.x - bx, t.z - bz) < TANK_R + 1.3 && by - 1.3 < 3.5) {
+        damageTank(t, 5, null);
+        const dx = t.x - bx;
+        const dz = t.z - bz;
+        const d = Math.hypot(dx, dz) || 1;
+        t.x += (dx / d) * 4;
+        t.z += (dz / d) * 4;
+        t.speed = 0;
+        w.hitCD.set(t, 1.0);
+        addEffect(bx, bz, 1.5, 0.3, '#777777');
+      }
+    }
+    for (const s of soldiers) {
+      if (s.alive && Math.hypot(s.x - bx, s.z - bz) < 2.3) killSoldier(s, null);
+    }
+    for (const o of [...obstacles]) {
+      if (o.kind === 'crate' && Math.hypot(o.x - bx, o.z - bz) < o.r + 1.3) destroyObstacle(o);
+    }
+  }
 }
 
 // ---------- Soldaten mit Laserkanone ----------
@@ -996,6 +1075,7 @@ function update(dt) {
   }
 
   updateSoldiers(dt);
+  updateWreckers(dt);
   updateProjectiles(dt);
   updateEffects(dt);
   updateHud();
