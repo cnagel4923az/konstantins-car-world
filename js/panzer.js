@@ -932,6 +932,36 @@ function updateHud() {
   timerEl.textContent = formatTime(roundLeft);
   scoreEl.textContent = `Kills: ${p.kills}`;
   updateWeaponBar();
+  updateWarnings();
+}
+
+// Blinkendes Ausrufezeichen am Bildschirmrand, wenn ein Panzer seitlich auf dich zufährt
+const warnL = document.getElementById('warnL');
+const warnR = document.getElementById('warnR');
+function updateWarnings() {
+  const p = player;
+  let left = false;
+  let right = false;
+  if (p.alive) {
+    const fx = Math.sin(p.h), fz = Math.cos(p.h);     // vorwärts
+    const rx = -fz, rz = fx;                           // rechts (Bildschirm)
+    for (const u of tanks) {
+      if (u === p || !u.alive || u.under) continue;
+      const dx = p.x - u.x;                            // Richtung vom Gegner zu dir
+      const dz = p.z - u.z;
+      const d = Math.hypot(dx, dz);
+      if (d > 35 || d < 0.1) continue;
+      // fährt der Gegner auf dich zu?
+      const approach = (Math.sin(u.h) * dx + Math.cos(u.h) * dz) / d;
+      if (u.speed < 3 || approach < 0.5) continue;
+      // Kommt er von der Seite?
+      const side = (dx * rx + dz * rz) / d;
+      if (Math.abs(side) < 0.6) continue;
+      if (side > 0) right = true; else left = true;
+    }
+  }
+  warnL.style.display = left ? 'block' : 'none';
+  warnR.style.display = right ? 'block' : 'none';
 }
 
 function update(dt) {

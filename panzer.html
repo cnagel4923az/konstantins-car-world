@@ -78,6 +78,15 @@
       background: #3b82ff; color: #fff; font-size: 13px; line-height: 22px; text-align: center; padding: 0 5px;
     }
 
+    .warn {
+      position: fixed; top: 42%; width: 58px; height: 58px; border-radius: 50%;
+      background: #ff3b30; color: #fff; font-size: 36px; font-weight: 900; line-height: 58px; text-align: center;
+      box-shadow: 0 0 18px rgba(255,59,48,.8); pointer-events: none; display: none;
+      animation: warnBlink .4s steps(2, start) infinite;
+    }
+    #warnL { left: 14px; }
+    #warnR { right: 14px; }
+    @keyframes warnBlink { to { visibility: hidden; } }
     .hidden { display: none !important; }
     .overlay {
       position: fixed; inset: 0; background: rgba(0,0,0,.45);
@@ -154,6 +163,8 @@
   </div>
 
   <div id="msg" class="hidden"></div>
+  <div id="warnL" class="warn">!</div>
+  <div id="warnR" class="warn">!</div>
 
   <button id="pauseBtn" class="round" aria-label="Pause">II</button>
   <button id="resetBtn" class="round" aria-label="Neue Runde">↺</button>
@@ -180,7 +191,7 @@
       <div id="colorRow"></div>
       <p id="menuStats"></p>
       <button id="startBtn" class="primary">Schlacht starten</button>
-      <p style="font-size:12px;color:#999">Version 05a884a</p>
+      <p style="font-size:12px;color:#999">Version 01941fd</p>
       <p style="font-size:14px;color:#666">Kampfpanzer mit Tarnmuster und langer Kanone. Wenn du mit dem Panzer gegen Kisten fährst, prallst du ab. Links fahren. Sobald ein Gegner vor dir ist, schießt dein Panzer automatisch. Waffe unten rechts auswählen. Kisten einsammeln für Suchraketen und Dynamit.</p>
       <a href="index.html">Zum Boots-Rennen</a>
     </div>
@@ -204,6 +215,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/panzer.js?v=05a884a"></script>
+  <script type="module" src="js/panzer.js?v=01941fd"></script>
 </body>
 </html>
