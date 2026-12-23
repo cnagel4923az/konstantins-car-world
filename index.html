@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Car World">
   <meta name="theme-color" content="#8fd8ff">
@@ -18,33 +19,38 @@
       -webkit-user-select: none; user-select: none;
       -webkit-touch-callout: none; overscroll-behavior: none;
     }
+    :root { --pedal: clamp(88px, 18vmin, 140px); --gap: 14px; }
     canvas#scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 
     #hud {
       position: fixed; top: calc(env(safe-area-inset-top) + 10px); left: 12px;
-      color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,.35); pointer-events: none;
+      color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,.4); pointer-events: none;
       font-weight: 700; font-size: clamp(14px, 2.4vmin, 20px); line-height: 1.35;
     }
-    #hud .speed { font-size: clamp(28px, 6vmin, 48px); }
-    #hud .small { font-size: 0.8em; opacity: .9; }
+    #hud .speed { font-size: clamp(26px, 5.5vmin, 44px); }
+
+    #posBox {
+      position: fixed; top: calc(env(safe-area-inset-top) + 10px); left: 50%; transform: translateX(-50%);
+      color: #fff; text-align: center; text-shadow: 0 2px 4px rgba(0,0,0,.4); pointer-events: none;
+      font-weight: 800; line-height: 1.2;
+    }
+    #pos { font-size: clamp(30px, 7vmin, 56px); }
+    #lapInfo { font-size: clamp(14px, 2.6vmin, 20px); }
 
     .round {
       position: fixed; top: calc(env(safe-area-inset-top) + 10px);
       width: 52px; height: 52px; border-radius: 50%; border: 0;
-      background: rgba(255,255,255,.85); color: #222; font-size: 22px; font-weight: 800;
+      background: rgba(255,255,255,.88); color: #222; font-size: 22px; font-weight: 800;
       box-shadow: 0 3px 8px rgba(0,0,0,.25); touch-action: manipulation; cursor: pointer;
     }
     #pauseBtn { right: 12px; }
     #resetBtn { right: 72px; }
 
-    #steerZone {
-      position: fixed; left: 0; bottom: 0; width: 55%; height: 60%;
-      touch-action: none;
-    }
+    #steerZone { position: fixed; left: 0; bottom: 0; width: 50%; height: 60%; touch-action: none; }
     #steerKnob {
       position: absolute; left: 50%; bottom: 30%; width: 84px; height: 84px; margin: -42px 0 0 -42px;
       border-radius: 50%; background: rgba(255,255,255,.55); border: 4px solid rgba(255,255,255,.95);
-      transform: translateX(0); pointer-events: none;
+      pointer-events: none;
     }
     #steerZone .hint {
       position: absolute; left: 50%; bottom: 6%; transform: translateX(-50%);
@@ -53,35 +59,51 @@
     }
 
     .pedal {
-      position: fixed; bottom: calc(env(safe-area-inset-bottom) + 18px);
-      width: clamp(96px, 20vmin, 150px); height: clamp(96px, 20vmin, 150px);
+      position: fixed; width: var(--pedal); height: var(--pedal);
       border-radius: 28px; border: 0; color: #fff; font-size: clamp(16px, 3vmin, 22px); font-weight: 800;
       background: rgba(60,60,70,.75); box-shadow: 0 6px 14px rgba(0,0,0,.3);
       touch-action: none; -webkit-tap-highlight-color: transparent;
     }
-    #gasBtn { right: 18px; background: rgba(52,199,89,.9); }
-    #brakeBtn { right: calc(18px + clamp(96px, 20vmin, 150px) + 14px); background: rgba(255,59,48,.9); }
+    #gasBtn { right: 18px; bottom: calc(env(safe-area-inset-bottom) + 18px); background: rgba(52,199,89,.92); }
+    #brakeBtn { right: calc(18px + var(--pedal) + var(--gap)); bottom: calc(env(safe-area-inset-bottom) + 18px); background: rgba(255,59,48,.9); }
+    #itemBtn {
+      right: 18px; bottom: calc(env(safe-area-inset-bottom) + 18px + var(--pedal) + var(--gap));
+      width: calc(var(--pedal) * .7); height: calc(var(--pedal) * .7); font-size: calc(var(--pedal) * .36);
+      background: rgba(255,255,255,.9); color: #222; border-radius: 50%;
+    }
     .pedal.active { transform: scale(.94); filter: brightness(1.2); }
 
-    #pause {
-      position: fixed; inset: 0; background: rgba(0,0,0,.45);
-      display: flex; align-items: center; justify-content: center;
+    #countdown {
+      position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+      font-size: clamp(90px, 26vmin, 220px); font-weight: 900; color: #fff;
+      text-shadow: 0 6px 18px rgba(0,0,0,.45); pointer-events: none;
     }
-    #pause.hidden { display: none; }
-    #pause .card {
-      background: #fff; border-radius: 24px; padding: 28px 36px; text-align: center;
-      box-shadow: 0 10px 30px rgba(0,0,0,.3);
-    }
-    #pause h1 { margin: 0 0 18px; font-size: 32px; }
-    #pause button {
-      font-size: 20px; font-weight: 800; border: 0; border-radius: 16px; padding: 14px 32px;
-      background: #3b82ff; color: #fff; cursor: pointer; margin: 6px;
-    }
-    #pause button.secondary { background: #e5e5ea; color: #222; }
+    .hidden { display: none !important; }
 
-    @media (orientation: landscape) and (max-height: 500px) {
-      #steerZone { height: 70%; }
+    .overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,.4);
+      display: flex; align-items: center; justify-content: center; padding: 16px;
     }
+    .card {
+      background: #fff; border-radius: 24px; padding: 24px 28px; text-align: center;
+      box-shadow: 0 10px 30px rgba(0,0,0,.3); max-width: 480px; width: 100%;
+    }
+    .card h1 { margin: 0 0 12px; font-size: clamp(24px, 5vmin, 34px); }
+    .card p { margin: 10px 0; font-size: 16px; color: #333; }
+    .card button.primary {
+      font-size: 20px; font-weight: 800; border: 0; border-radius: 16px; padding: 14px 28px;
+      background: #3b82ff; color: #fff; cursor: pointer; margin: 6px; width: 100%;
+    }
+    .card button.secondary {
+      font-size: 18px; font-weight: 700; border: 0; border-radius: 16px; padding: 12px 20px;
+      background: #e5e5ea; color: #222; cursor: pointer; margin: 6px; width: 100%;
+    }
+    #colorRow { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin: 12px 0; }
+    .swatch { width: 48px; height: 48px; border-radius: 50%; border: 4px solid #fff; box-shadow: 0 0 0 2px #ccc; cursor: pointer; }
+    .swatch.selected { box-shadow: 0 0 0 4px #222; }
+    #resultList { list-style: none; padding: 0; margin: 12px 0; text-align: left; }
+    #resultList li { display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-bottom: 1px solid #eee; font-size: 18px; }
+    #resultList i { width: 16px; height: 16px; border-radius: 50%; display: inline-block; }
   </style>
   <script type="importmap">
   { "imports": { "three": "./vendor/three.module.js" } }
@@ -92,27 +114,55 @@
 
   <div id="hud">
     <div class="speed"><span id="speed">0</span> km/h</div>
-    <div>Münzen: <span id="coins">0</span></div>
-    <div>Runde: <span id="laps">0</span> · Zeit: <span id="lapTime">0.0</span> s</div>
-    <div class="small">Bestzeit: <span id="best">–</span></div>
+    <div>Item: <span id="item">–</span></div>
   </div>
 
+  <div id="posBox">
+    <div id="pos"></div>
+    <div id="lapInfo"></div>
+    <div id="raceTime"></div>
+  </div>
+
+  <div id="countdown" class="hidden"></div>
+
   <button id="pauseBtn" class="round" aria-label="Pause">II</button>
-  <button id="resetBtn" class="round" aria-label="Zurück zur Strecke">↺</button>
+  <button id="resetBtn" class="round" aria-label="Rennen neu starten">↺</button>
 
   <div id="steerZone" aria-label="Lenkung">
     <div id="steerKnob"></div>
     <span class="hint">Lenken</span>
   </div>
 
+  <button id="itemBtn" class="pedal" aria-label="Item benutzen">–</button>
   <button id="brakeBtn" class="pedal">Bremse</button>
   <button id="gasBtn" class="pedal">Gas</button>
 
-  <div id="pause" class="hidden">
+  <div id="menu" class="overlay">
+    <div class="card">
+      <h1>Konstantins Car World</h1>
+      <p>Wähle deine Farbe:</p>
+      <div id="colorRow"></div>
+      <p id="menuStats"></p>
+      <button id="startBtn" class="primary">Rennen starten</button>
+      <p style="font-size:14px;color:#666">Lenken links · Gas und Bremse rechts · Item über dem Gas. Mit Bremse und Lenken driftest du, beim Loslassen gibt es einen Extra-Schub.</p>
+    </div>
+  </div>
+
+  <div id="pause" class="overlay hidden">
     <div class="card">
       <h1>Pause</h1>
-      <button id="resumeBtn">Weiter</button>
-      <button id="resetBtn2" class="secondary">Zurück zur Strecke</button>
+      <button id="resumeBtn" class="primary">Weiter</button>
+      <button id="restartBtn" class="secondary">Neues Rennen</button>
+      <button id="menuBtn" class="secondary">Zum Menü</button>
+    </div>
+  </div>
+
+  <div id="results" class="overlay hidden">
+    <div class="card">
+      <h1>Ergebnis</h1>
+      <ol id="resultList"></ol>
+      <button id="againBtn" class="primary">Nochmal</button>
+      <button id="menuBtn2" class="secondary">Zum Menü</button>
     </div>
   </div>
 
