@@ -2,7 +2,7 @@ import * as THREE from '../vendor/three.module.js';
 
 // ---------- Konstanten ----------
 const TRACK_SAMPLES = 300;
-const RIVER_HALF = 9;             // halbe Flussbreite
+const RIVER_HALF = 12;            // halbe Flussbreite
 const LAPS = 2;
 const AI_COUNT = 3;
 const SAVE_KEY = 'konstantins-car-world-v2';
@@ -739,7 +739,8 @@ function updateKart(k, dt, ctrl) {
     }
   }
 
-  // Ufer: unsichtbare Wand, an der das Boot abprallt und zurückgeschoben wird
+  // Ufer: weiche Bande. Beim Aufprall verliert das Boot Tempo, und die Fahrtrichtung
+  // dreht sich langsam zurück in den Fluss, ohne abrupten Richtungswechsel.
   {
     const t = tangents[near.idx];
     const nx = -t.z, nz = t.x;
@@ -748,25 +749,20 @@ function updateKart(k, dt, ctrl) {
     const limit = RIVER_HALF - 1.2;
     if (Math.abs(lat) > limit) {
       const side = Math.sign(lat);
-      // Sanft zurückschieben statt hart zu setzen
       const back = (lat - side * limit) * Math.min(1, dt * 5);
       k.x -= nx * back;
       k.z -= nz * back;
       const dir = Math.sign(k.speed) || 1;
-      let vx = Math.sin(k.heading) * k.speed;
-      let vz = Math.cos(k.heading) * k.speed;
+      const vx = Math.sin(k.heading) * k.speed;
+      const vz = Math.cos(k.heading) * k.speed;
       const vn = vx * nx + vz * nz;
       if (vn * side > 0) {
-        // Weicher Abprall: nur wenig Rückstoß, der Großteil des Schwungs bleibt erhalten
-        vx -= 1.15 * vn * nx;
-        vz -= 1.15 * vn * nz;
-        const mag = Math.hypot(vx, vz);
-        if (mag > 0.01) {
-          k.heading = dir > 0 ? Math.atan2(vx, vz) : Math.atan2(-vx, -vz);
-          k.speed = mag * dir * 0.92;
-        }
+        k.speed *= 0.9;
         if (k.isPlayer) k.hitTimer = 0.2;
       }
+      // Sanfte Lenkhilfe: die Fahrtrichtung zeigt langsam wieder entlang des Flusses
+      const target = dir > 0 ? Math.atan2(t.x, t.z) : Math.atan2(-t.x, -t.z);
+      k.heading += wrapAngle(target - k.heading) * Math.min(1, dt * 2.5);
     }
   }
 
