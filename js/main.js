@@ -396,7 +396,7 @@ steerZone.addEventListener('pointerdown', (e) => {
 });
 steerZone.addEventListener('pointermove', (e) => {
   if (e.pointerId !== steerPointer) return;
-  input.steer = clamp((e.clientX - steerStartX) / 45, -1, 1);
+  input.steer = clamp((e.clientX - steerStartX) / 70, -1, 1);
 });
 const endSteer = (e) => {
   if (e.pointerId !== steerPointer) return;
@@ -709,8 +709,8 @@ function updateKart(k, dt, ctrl) {
   // Lenkung (positiv = rechts)
   let steer = clamp(c.steer, -1, 1);
   if (k.drifting) steer = clamp(steer * 0.6 + k.driftDir * 0.55, -1, 1);
-  k.steer += (steer - k.steer) * Math.min(1, dt * 14);
-  const turnRate = 2.5 * Math.min(Math.abs(k.speed) / 8, 1) * (k.drifting ? 1.5 : 1);
+  k.steer += (steer - k.steer) * Math.min(1, dt * 7);
+  const turnRate = 2.0 * Math.min(Math.abs(k.speed) / 8, 1) * (k.drifting ? 1.5 : 1);
   k.heading -= k.steer * turnRate * dt;
 
   k.x += Math.sin(k.heading) * k.speed * dt;
