@@ -101,7 +101,8 @@ const G = {
   soldierHead: new THREE.SphereGeometry(0.3, 10, 8),
   soldierGun: new THREE.BoxGeometry(0.22, 0.25, 1.1),
   laser: new THREE.CylinderGeometry(0.1, 0.1, 2.4, 6).rotateX(PI / 2),
-  wreck: new THREE.SphereGeometry(1.1, 12, 10)
+  wreck: new THREE.SphereGeometry(1.1, 12, 10),
+  drill: new THREE.ConeGeometry(0.75, 1.8, 12).rotateX(PI / 2)
 };
 
 // ---------- Spielzustand ----------
@@ -344,10 +345,10 @@ function createTank(x, z, h, name, color, isPlayer) {
   const turret = new THREE.Mesh(G.turret, mat(color));
   turret.position.y = 1.45;
   mesh.add(turret);
-  const barrel = new THREE.Mesh(G.barrel, mat('#222222'));
-  barrel.rotation.x = PI / 2;
-  barrel.position.set(0, 1.45, 2.0);
-  mesh.add(barrel);
+  // Tunnelbohrer: spitzer, sich drehender Bohrkopf vorne
+  const drill = new THREE.Mesh(G.drill, mat('#c0c0c0'));
+  drill.position.set(0, 1.45, 2.6);
+  mesh.add(drill);
   mesh.position.set(x, 0, z);
   mesh.rotation.y = h;
   world.add(mesh);
@@ -366,7 +367,7 @@ function createTank(x, z, h, name, color, isPlayer) {
     name, color, isPlayer, x, z, h, speed: 0,
     hp: MAX_HP, kills: 0, deaths: 0, alive: true, respawn: 0, fireCd: 0,
     weapon: 'shell', ammo: { rocket: 0, homing: 0, dyn: 0, wrecker: 0 }, mesh,
-    hpCanvas, hpTex, hpShown: -1
+    hpCanvas, hpTex, hpShown: -1, drill
   };
   drawHp(t);
   tanks.push(t);
@@ -825,12 +826,18 @@ function updateTank(t, dt, inp) {
   if (Math.abs(t.x) > LIMIT) { t.x = clamp(t.x, -LIMIT, LIMIT); t.speed *= 0.3; }
   if (Math.abs(t.z) > LIMIT) { t.z = clamp(t.z, -LIMIT, LIMIT); t.speed *= 0.3; }
 
-  for (const o of obstacles) {
+  t.drill.rotation.z += dt * (Math.abs(t.speed) + 4) * 2;
+
+  for (const o of [...obstacles]) {
     const dx = t.x - o.x;
     const dz = t.z - o.z;
     const d = Math.hypot(dx, dz);
     const min = o.r + TANK_R;
-    if (d < min) {
+    if (d < min && t.speed > 2) {
+      // Tunnelbohrer: bohrt sich durch Kisten und Felsen
+      destroyObstacle(o);
+      t.speed *= 0.9;
+    } else if (d < min) {
       const nx = d > 0.001 ? dx / d : 1;
       const nz = d > 0.001 ? dz / d : 0;
       t.x = o.x + nx * min;
