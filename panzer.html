@@ -79,13 +79,13 @@
     }
 
     .warn {
-      position: fixed; top: 42%; width: 58px; height: 58px; border-radius: 50%;
-      background: #ff3b30; color: #fff; font-size: 36px; font-weight: 900; line-height: 58px; text-align: center;
-      box-shadow: 0 0 18px rgba(255,59,48,.8); pointer-events: none; display: none;
-      animation: warnBlink .4s steps(2, start) infinite;
+      position: fixed; top: 30%; width: 110px; height: 110px; border-radius: 50%;
+      background: #ff1f1f; color: #fff; font-size: 74px; font-weight: 900; line-height: 110px; text-align: center;
+      border: 6px solid #fff; box-shadow: 0 0 40px 12px rgba(255,31,31,.9); pointer-events: none; display: none;
+      animation: warnBlink .3s steps(2, start) infinite;
     }
-    #warnL { left: 14px; }
-    #warnR { right: 14px; }
+    #warnL { left: 12px; }
+    #warnR { right: 12px; }
     @keyframes warnBlink { to { visibility: hidden; } }
     .hidden { display: none !important; }
     .overlay {
