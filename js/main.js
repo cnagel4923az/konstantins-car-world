@@ -21,6 +21,7 @@ const PAD_INDICES = [40, 150, 240];
 const BOX_INDICES = [20, 70, 120, 170, 220, 270];
 
 // ---------- Hilfsfunktionen ----------
+window.__kcwLoaded = true;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const $ = (id) => document.getElementById(id);
