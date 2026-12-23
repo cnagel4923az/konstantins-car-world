@@ -931,7 +931,7 @@ function updateTank(t, dt, inp) {
 
   t.depth += clamp((t.under ? 1 : 0) - t.depth, -1.2 * dt, 1.2 * dt);
   const onSurface = t.depth < 0.5;
-  const boost = (t.under ? UNDER_SPEED : 1) * (t.isPlayer ? 1 : 0.6);
+  const boost = t.isPlayer ? 1 : 0.6;
   const desired = inp.fwd > 0 ? inp.fwd * TANK_MAX * boost : inp.fwd * TANK_REV * boost;
   const rate = Math.abs(desired) < 0.01 ? 12 : 20;
   t.speed += clamp(desired - t.speed, -rate * dt, rate * dt);
