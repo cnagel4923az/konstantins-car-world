@@ -274,12 +274,26 @@ const keys = {};
 const stickIn = { fwd: 0, turn: 0 };
 let fireHeld = false;
 
+// Gibt es einen lebenden Gegner (Spieler oder Computer) knapp vor dem Panzer?
+function enemyInCone(t, maxD, maxAim) {
+  for (const u of tanks) {
+    if (u === t || !u.alive) continue;
+    const d = Math.hypot(u.x - t.x, u.z - t.z);
+    if (d > maxD) continue;
+    const aim = wrapAngle(Math.atan2(u.x - t.x, u.z - t.z) - t.h);
+    if (Math.abs(aim) < maxAim) return true;
+  }
+  return false;
+}
+
 function playerInput() {
   const kf = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
   const kt = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
   const fwd = Math.abs(stickIn.fwd) > Math.abs(kf) ? stickIn.fwd : kf;
   const turn = Math.abs(stickIn.turn) > Math.abs(kt) ? stickIn.turn : kt;
-  return { fwd, turn, fire: fireHeld || !!keys.Space };
+  // Zielhilfe: Der Panzer schießt von selbst, sobald ein Gegner vor ihm ist
+  const autoFire = enemyInCone(player, 40, 0.15);
+  return { fwd, turn, fire: fireHeld || !!keys.Space || autoFire };
 }
 
 function botInput(t) {
@@ -306,9 +320,9 @@ function botInput(t) {
   const err = wrapAngle(Math.atan2(gx - t.x, gz - t.z) - t.h);
   const inp = { fwd: Math.abs(err) < 1.0 ? 1 : 0.2, turn: clamp(-err * 2.2, -1, 1), fire: false };
 
-  if (target && bd < 40) {
-    const aim = wrapAngle(Math.atan2(target.x - t.x, target.z - t.z) - t.h);
-    if (Math.abs(aim) < 0.12 && t.fireCd <= 0 && Math.random() < 0.7) {
+  // Computer schießt auf jeden Gegner, der knapp vor ihm ist (auch auf andere Computer)
+  if (enemyInCone(t, 40, 0.15)) {
+    if (t.fireCd <= 0 && Math.random() < 0.7) {
       if (t.ammo.homing > 0) t.weapon = 'homing';
       else if (t.ammo.rocket > 0) t.weapon = 'rocket';
       else if (t.ammo.dyn > 0 && bd > 6 && bd < 12) t.weapon = 'dyn';
