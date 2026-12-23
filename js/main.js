@@ -330,6 +330,7 @@ function createKart({ color, name, isPlayer, grid }) {
     onRoad: true, wheelSpin: 0, spinAngle: 0, spinTimer: 0,
     boostTimer: 0, miniBoostTimer: 0, shieldTimer: 0, padCool: 0, air: 0, hitTimer: 0, rammedTimer: 0,
     drifting: false, driftTime: 0, driftDir: 0,
+    reverseTimer: 0, reverseSteer: 0, stuckTimer: 0,
     item: null, aiFactor: isPlayer ? 1 : randomInRange(0.98, 1.08), aiItemTimer: randomInRange(1, 2.5),
     finished: false, finishTime: 0
   };
@@ -560,12 +561,27 @@ function forwardDot(from, to) {
 
 // ---------- KI ----------
 function aiControl(k, dt) {
+  // Notbremse: steckt der Gegner fest, fährt er kurz rückwärts
+  if (k.reverseTimer > 0) {
+    k.reverseTimer -= dt;
+    return { steer: -k.reverseSteer, gas: false, brake: true };
+  }
   const look = Math.round(12 + k.speed * 0.35);
   const target = samples[(k.idx + look) % N];
   const desired = Math.atan2(target.x - k.x, target.z - k.z);
   const err = wrapAngle(desired - k.heading);
   const steer = clamp(-err * 2.4, -1, 1);
   const gas = !k.finished && (Math.abs(err) < 1.1 || k.speed < 12);
+  if (gas && k.speed < 2) {
+    k.stuckTimer = (k.stuckTimer || 0) + dt;
+    if (k.stuckTimer > 1.5) {
+      k.stuckTimer = 0;
+      k.reverseTimer = 1.0;
+      k.reverseSteer = steer;
+    }
+  } else {
+    k.stuckTimer = 0;
+  }
 
   if (k.item) {
     k.aiItemTimer -= dt;
@@ -637,17 +653,22 @@ function updateKart(k, dt, ctrl) {
 
   // Beschleunigung, Bremse, Rollen
   if (c.gas) k.speed += (k.boostTimer > 0 ? 34 : 22) * dt;
-  else k.speed -= 5 * dt;
-  if (c.brake && !k.drifting) k.speed -= 38 * dt;
-  if (!k.onRoad) k.speed -= 10 * dt;
+  else if (k.speed > 0) k.speed -= 5 * dt;
+  else k.speed += 5 * dt;                       // Rollen: zurück zum Stillstand
+  if (c.brake && !k.drifting) {
+    // Bremsen; bei Stillstand wird rückwärts beschleunigt
+    if (k.speed > 0.5) k.speed -= 38 * dt;
+    else k.speed -= 14 * dt;
+  }
+  if (!k.onRoad) k.speed -= Math.sign(k.speed) * 10 * dt;
   if (k.speed > maxSpeed) k.speed = Math.max(maxSpeed, k.speed - 15 * dt);
-  k.speed = clamp(k.speed, 0, 60);
+  k.speed = clamp(k.speed, -10, 60);
 
   // Lenkung (positiv = rechts)
   let steer = clamp(c.steer, -1, 1);
   if (k.drifting) steer = clamp(steer * 0.6 + k.driftDir * 0.55, -1, 1);
   k.steer += (steer - k.steer) * Math.min(1, dt * 14);
-  const turnRate = 2.5 * Math.min(k.speed / 8, 1) * (k.drifting ? 1.5 : 1);
+  const turnRate = 2.5 * Math.min(Math.abs(k.speed) / 8, 1) * (k.drifting ? 1.5 : 1);
   k.heading -= k.steer * turnRate * dt;
 
   k.x += Math.sin(k.heading) * k.speed * dt;
