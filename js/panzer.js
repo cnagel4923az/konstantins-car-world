@@ -33,6 +33,8 @@ const PICKUP_COUNT = 24;
 const CRATE_COUNT = 120;
 const ROCK_COUNT = 40;
 const SOLDIER_COUNT = 14;
+const UNDER_SPEED = 1.3;      // Tempo unter der Erde
+const DIVE_TARGET_DEPTH = 3.0;
 
 // ---------- Hilfsfunktionen ----------
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -102,7 +104,13 @@ const G = {
   soldierGun: new THREE.BoxGeometry(0.22, 0.25, 1.1),
   laser: new THREE.CylinderGeometry(0.1, 0.1, 2.4, 6).rotateX(PI / 2),
   wreck: new THREE.SphereGeometry(1.1, 12, 10),
-  drill: new THREE.ConeGeometry(0.75, 1.8, 12).rotateX(PI / 2)
+  shield: new THREE.CylinderGeometry(1.3, 1.3, 3.4, 20).rotateX(PI / 2),
+  cutter: new THREE.CylinderGeometry(1.35, 1.35, 0.25, 20).rotateX(PI / 2),
+  spoke: new THREE.BoxGeometry(2.6, 0.15, 0.15),
+  rear: new THREE.BoxGeometry(2.4, 1.1, 2.4),
+  dome: new THREE.SphereGeometry(0.8, 12, 8),
+  skid: new THREE.BoxGeometry(2.6, 0.3, 4.0),
+  tunnelDot: new THREE.CircleGeometry(1.1, 12).rotateX(-PI / 2)
 };
 
 // ---------- Spielzustand ----------
@@ -114,6 +122,7 @@ let pickups = [];
 let projectiles = [];
 let effects = [];
 let soldiers = [];
+let tunnelDots = [];
 let player = null;
 let roundLeft = ROUND_TIME;
 let menuAngle = 0;
@@ -129,6 +138,7 @@ function buildWorld(menu) {
   projectiles = [];
   effects = [];
   soldiers = [];
+  tunnelDots = [];
 
   const ground = new THREE.Mesh(G.ground, mat('#7ed957'));
   ground.rotation.x = -PI / 2;
@@ -242,7 +252,7 @@ function updateSoldiers(dt) {
     let near = null;
     let nd = 35;
     for (const t of tanks) {
-      if (!t.alive) continue;
+      if (!t.alive || t.under) continue;
       const d = Math.hypot(t.x - s.x, t.z - s.z);
       if (d < nd) { nd = d; near = t; }
     }
@@ -333,21 +343,27 @@ function randomSpawn() {
 
 function createTank(x, z, h, name, color, isPlayer) {
   const mesh = new THREE.Group();
-  const hull = new THREE.Mesh(G.hull, mat(color));
-  hull.position.y = 0.7;
-  mesh.add(hull);
-  const trackL = new THREE.Mesh(G.track, mat('#3a3a3a'));
-  trackL.position.set(-1.35, 0.5, 0);
-  mesh.add(trackL);
-  const trackR = new THREE.Mesh(G.track, mat('#3a3a3a'));
-  trackR.position.set(1.35, 0.5, 0);
-  mesh.add(trackR);
-  const turret = new THREE.Mesh(G.turret, mat(color));
-  turret.position.y = 1.45;
-  mesh.add(turret);
-  // Tunnelbohrer: spitzer, sich drehender Bohrkopf vorne
-  const drill = new THREE.Mesh(G.drill, mat('#c0c0c0'));
-  drill.position.set(0, 1.45, 2.6);
+  // Tunnelbohrer: runder Schild, drehender Schneidkopf vorne, Nachläufer hinten
+  const shield = new THREE.Mesh(G.shield, mat(color));
+  shield.position.set(0, 1.3, 0.4);
+  mesh.add(shield);
+  const skid = new THREE.Mesh(G.skid, mat('#555555'));
+  skid.position.set(0, 0.15, 0);
+  mesh.add(skid);
+  const rear = new THREE.Mesh(G.rear, mat('#777777'));
+  rear.position.set(0, 0.6, -2.3);
+  mesh.add(rear);
+  const dome = new THREE.Mesh(G.dome, mat(color));
+  dome.position.set(0, 2.6, 0.4);
+  mesh.add(dome);
+  // Schneidkopf mit Speichen, dreht sich beim Bohren
+  const drill = new THREE.Group();
+  drill.position.set(0, 1.3, 2.2);
+  drill.add(new THREE.Mesh(G.cutter, mat('#444444')));
+  const spokeA = new THREE.Mesh(G.spoke, mat('#bbbbbb'));
+  const spokeB = new THREE.Mesh(G.spoke, mat('#bbbbbb'));
+  spokeB.rotation.z = PI / 2;
+  drill.add(spokeA, spokeB);
   mesh.add(drill);
   mesh.position.set(x, 0, z);
   mesh.rotation.y = h;
@@ -360,18 +376,33 @@ function createTank(x, z, h, name, color, isPlayer) {
   const hpTex = new THREE.CanvasTexture(hpCanvas);
   const hpSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: hpTex, depthTest: false, transparent: true }));
   hpSprite.scale.set(4.2, 1.05, 1);
-  hpSprite.position.y = 3.4;
+  hpSprite.position.y = 4.4;
   mesh.add(hpSprite);
 
   const t = {
     name, color, isPlayer, x, z, h, speed: 0,
     hp: MAX_HP, kills: 0, deaths: 0, alive: true, respawn: 0, fireCd: 0,
     weapon: 'shell', ammo: { rocket: 0, homing: 0, dyn: 0, wrecker: 0 }, mesh,
-    hpCanvas, hpTex, hpShown: -1, drill
+    hpCanvas, hpTex, hpShown: -1, drill, hpSprite,
+    under: false, depth: 0, diveCD: rnd(4, 9), dotX: x, dotZ: z
   };
   drawHp(t);
   tanks.push(t);
   return t;
+}
+
+function toggleDive(t) {
+  if (!t.alive) return;
+  t.under = !t.under;
+  if (t.isPlayer) showMsg(t.under ? 'Tunnel bohren!' : 'Auftauchen!', 1.2);
+}
+
+function addTunnelDot(x, z) {
+  const m = new THREE.Mesh(G.tunnelDot, mat('#5a3d22'));
+  m.position.set(x, 0.05, z);
+  world.add(m);
+  tunnelDots.push(m);
+  if (tunnelDots.length > 300) world.remove(tunnelDots.shift());
 }
 
 function drawHp(t) {
@@ -403,6 +434,8 @@ function respawnTank(t) {
   t.weapon = 'shell';
   t.fireCd = 0.5;
   t.mesh.visible = true;
+  t.under = false;
+  t.depth = 0;
   t.mesh.position.set(t.x, 0, t.z);
   t.mesh.rotation.y = t.h;
   if (t.isPlayer) showMsg('Wieder da!');
@@ -564,6 +597,7 @@ window.addEventListener('keydown', e => {
   keys[e.code] = true;
   if (e.code === 'Space') e.preventDefault();
   if ((e.code === 'KeyE' || e.code === 'KeyQ') && !e.repeat && state === 'playing' && player) cycleWeapon(player);
+  if (e.code === 'KeyT' && !e.repeat && state === 'playing' && player) toggleDive(player);
   if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
 });
 window.addEventListener('keyup', e => { keys[e.code] = false; });
@@ -615,7 +649,7 @@ function makeProjMesh(kind) {
 }
 
 function fire(t) {
-  if (!t.alive) return;
+  if (!t.alive || t.under || t.depth > 0.05) return;
   let w = t.weapon;
   if (!UNLIMITED.includes(w) && t.ammo[w] <= 0) { w = 'shell'; t.weapon = 'shell'; }
   const s = SHOT[w];
@@ -638,7 +672,7 @@ function steerHoming(p, dt) {
   let best = null;
   let bd = 45;
   for (const u of tanks) {
-    if (!u.alive || u === p.owner) continue;
+    if (!u.alive || u.under || u === p.owner) continue;
     const d = Math.hypot(u.x - p.x, u.z - p.z);
     if (d < bd) { bd = d; best = u; }
   }
@@ -667,7 +701,7 @@ function destroyObstacle(o) {
 function explode(x, z, radius, dmg, owner) {
   addEffect(x, z, radius, 0.5);
   for (const u of tanks) {
-    if (!u.alive) continue;
+    if (!u.alive || u.under) continue;
     const d = Math.hypot(u.x - x, u.z - z);
     if (d < radius) damageTank(u, dmg * (1 - 0.6 * d / radius), owner);
   }
@@ -687,6 +721,7 @@ function damageTank(t, amount, owner) {
 
 function killTank(t, owner) {
   t.alive = false;
+  t.under = false;
   t.hp = 0;
   t.deaths++;
   t.respawn = 3;
@@ -706,7 +741,7 @@ function checkHit(p) {
     return true;
   }
   for (const u of tanks) {
-    if (!u.alive || u === p.owner) continue;
+    if (!u.alive || u.under || u === p.owner) continue;
     if (Math.hypot(u.x - p.x, u.z - p.z) < TANK_R + 0.5) {
       damageTank(u, SHOT[p.kind].dmg, p.owner);
       addEffect(p.x, p.z, 1.6, 0.3, '#ffcc00');
@@ -739,7 +774,7 @@ function checkHit(p) {
 function checkWrecker(p) {
   if (Math.abs(p.x) > HALF - 1 || Math.abs(p.z) > HALF - 1) return true;
   for (const u of tanks) {
-    if (!u.alive || u === p.owner) continue;
+    if (!u.alive || u.under || u === p.owner) continue;
     if (Math.hypot(u.x - p.x, u.z - p.z) < TANK_R + 1.2) {
       damageTank(u, SHOT.wrecker.dmg, p.owner);
       u.x += p.dx * 5;
@@ -814,7 +849,10 @@ function updateEffects(dt) {
 function updateTank(t, dt, inp) {
   t.fireCd = Math.max(0, t.fireCd - dt);
 
-  const desired = inp.fwd > 0 ? inp.fwd * TANK_MAX : inp.fwd * TANK_REV;
+  t.depth += clamp((t.under ? 1 : 0) - t.depth, -1.2 * dt, 1.2 * dt);
+  const onSurface = t.depth < 0.5;
+  const boost = t.under ? UNDER_SPEED : 1;
+  const desired = inp.fwd > 0 ? inp.fwd * TANK_MAX * boost : inp.fwd * TANK_REV * boost;
   const rate = Math.abs(desired) < 0.01 ? 9 : 14;
   t.speed += clamp(desired - t.speed, -rate * dt, rate * dt);
 
@@ -828,7 +866,7 @@ function updateTank(t, dt, inp) {
 
   t.drill.rotation.z += dt * (Math.abs(t.speed) + 4) * 2;
 
-  for (const o of [...obstacles]) {
+  for (const o of onSurface ? [...obstacles] : []) {
     const dx = t.x - o.x;
     const dz = t.z - o.z;
     const d = Math.hypot(dx, dz);
@@ -847,7 +885,7 @@ function updateTank(t, dt, inp) {
   }
 
   for (const u of tanks) {
-    if (u === t || !u.alive) continue;
+    if (u === t || !u.alive || u.under || t.under) continue;
     const dx = t.x - u.x;
     const dz = t.z - u.z;
     const d = Math.hypot(dx, dz);
@@ -865,11 +903,17 @@ function updateTank(t, dt, inp) {
   }
 
   for (const p of pickups) {
-    if (p.active && Math.hypot(p.x - t.x, p.z - t.z) < 2.4) grantPickup(t, p);
+    if (p.active && !t.under && Math.hypot(p.x - t.x, p.z - t.z) < 2.4) grantPickup(t, p);
   }
 
-  t.mesh.position.set(t.x, 0, t.z);
+  t.mesh.position.set(t.x, -DIVE_TARGET_DEPTH * t.depth, t.z);
   t.mesh.rotation.y = t.h;
+  t.hpSprite.visible = onSurface;
+  if (t.under && t.depth > 0.9 && Math.hypot(t.x - t.dotX, t.z - t.dotZ) > 2.2) {
+    addTunnelDot(t.x, t.z);
+    t.dotX = t.x;
+    t.dotZ = t.z;
+  }
   if (Math.ceil(Math.max(0, t.hp)) !== t.hpShown) drawHp(t);
 
   if (inp.fire && t.fireCd <= 0) fire(t);
@@ -890,8 +934,14 @@ const weaponEl = document.getElementById('weapon');
 const timerEl = document.getElementById('timer');
 const scoreEl = document.getElementById('score');
 
+const diveBtnEl = document.getElementById('diveBtn');
+diveBtnEl.addEventListener('click', () => {
+  if (state === 'playing' && player) toggleDive(player);
+});
+
 function updateHud() {
   const p = player;
+  diveBtnEl.textContent = p.under ? 'Auftauchen' : 'Abtauchen';
   hpEl.textContent = p.alive ? `❤ ${Math.max(0, Math.ceil(p.hp))}` : `💀 gleich wieder da (${Math.ceil(p.respawn)})`;
   weaponEl.textContent = `Waffe: ${WEAPON_NAME[p.weapon]}${UNLIMITED.includes(p.weapon) ? '' : ` (${p.ammo[p.weapon]})`}`;
   timerEl.textContent = formatTime(roundLeft);
@@ -916,6 +966,13 @@ function update(dt) {
       t.respawn -= dt;
       if (t.respawn <= 0) respawnTank(t);
       continue;
+    }
+    if (!t.isPlayer) {
+      t.diveCD -= dt;
+      if (t.diveCD <= 0) {
+        toggleDive(t);
+        t.diveCD = rnd(5, 10);
+      }
     }
     const inp = t.isPlayer ? playerInput() : botInput(t);
     updateTank(t, dt, inp);

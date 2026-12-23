@@ -61,6 +61,12 @@
       background: rgba(255,59,48,.92); color: #fff; font-size: clamp(18px, 3.4vmin, 26px); font-weight: 900;
       box-shadow: 0 6px 14px rgba(0,0,0,.35); touch-action: none; -webkit-tap-highlight-color: transparent;
     }
+    #diveBtn {
+      position: fixed; right: calc(20px + var(--fire) + var(--gap)); bottom: calc(env(safe-area-inset-bottom) + 20px);
+      width: 96px; height: 96px; border-radius: 50%; border: 0;
+      background: rgba(120,80,40,.92); color: #fff; font-size: 15px; font-weight: 900;
+      box-shadow: 0 6px 14px rgba(0,0,0,.35); touch-action: manipulation;
+    }
     #fireBtn.active { transform: scale(.94); filter: brightness(1.2); }
     #weaponBar {
       position: fixed; right: 20px; bottom: calc(env(safe-area-inset-bottom) + 20px + var(--fire) + var(--gap));
@@ -163,6 +169,7 @@
     <div id="stickKnob"></div>
   </div>
 
+  <button id="diveBtn" aria-label="Abtauchen">Abtauchen</button>
   <div id="weaponBar">
     <button class="wbtn" data-weapon="shell" aria-label="Kanone">🔴<b>∞</b></button>
     <button class="wbtn" data-weapon="laser" aria-label="Laser">⚡<b>∞</b></button>
@@ -180,8 +187,8 @@
       <div id="colorRow"></div>
       <p id="menuStats"></p>
       <button id="startBtn" class="primary">Schlacht starten</button>
-      <p style="font-size:12px;color:#999">Version a007bcc</p>
-      <p style="font-size:14px;color:#666">Alle Panzer sind Tunnelbohrer: Mit Tempo bohren sie sich durch Kisten und Felsen. Links fahren. Sobald ein Gegner vor dir ist, schießt dein Panzer automatisch. Waffe unten rechts auswählen. Kisten einsammeln für Suchraketen und Dynamit.</p>
+      <p style="font-size:12px;color:#999">Version 7013376</p>
+      <p style="font-size:14px;color:#666">Alle Panzer sind echte Tunnelbohrer: Mit Abtauchen (oder Taste T) fahren sie unter der Erde und hinterlassen eine Tunnelspur. Unter der Erde kann man nicht getroffen werden. Links fahren. Sobald ein Gegner vor dir ist, schießt dein Panzer automatisch. Waffe unten rechts auswählen. Kisten einsammeln für Suchraketen und Dynamit.</p>
       <a href="index.html">Zum Boots-Rennen</a>
     </div>
   </div>
@@ -204,6 +211,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/panzer.js?v=a007bcc"></script>
+  <script type="module" src="js/panzer.js?v=7013376"></script>
 </body>
 </html>
