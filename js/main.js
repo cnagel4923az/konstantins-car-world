@@ -8,7 +8,7 @@ const AI_COUNT = 3;
 const SAVE_KEY = 'konstantins-car-world-v2';
 const KART_COLORS = ['#ff3b3b', '#3b82ff', '#ffd60a', '#34c759', '#ff9500', '#b15cff'];
 const AI_NAMES = ['Blitz', 'Turbo', 'Flitzer'];
-const ITEM_ICONS = { boost: '🍄', shield: '🛡️', rocket: '🚀' };
+const ITEM_ICONS = { boost: '🍄', shield: '🛡️', rocket: '🚀', homing: '🎯', egg: '🥚', mine: '💣' };
 const ITEM_TYPES = Object.keys(ITEM_ICONS);
 const ROAD_MAX = 34;          // m/s
 const GRASS_MAX = 14;         // m/s
@@ -278,9 +278,34 @@ rocketNoseGeo.rotateX(Math.PI / 2);
 const rocketMat = new THREE.MeshStandardMaterial({ color: '#ff3b3b', emissive: '#4a0000' });
 const noseMat = new THREE.MeshStandardMaterial({ color: '#ffffff' });
 
-function makeRocketMesh() {
+const homingMat = new THREE.MeshStandardMaterial({ color: '#ff9500', emissive: '#4a2a00' });
+const eggMat = new THREE.MeshStandardMaterial({ color: '#fff8e7' });
+const mineBodyMat = new THREE.MeshStandardMaterial({ color: '#2b2f36' });
+const mineRingMat = new THREE.MeshStandardMaterial({ color: '#ffd60a', emissive: '#7a5b00' });
+
+function makeProjectileMesh(kind) {
+  if (kind === 'egg') {
+    const egg = new THREE.Mesh(new THREE.SphereGeometry(0.6, 12, 10), eggMat);
+    egg.scale.set(0.8, 1.1, 0.8);
+    const g = new THREE.Group();
+    g.add(egg);
+    return g;
+  }
+  if (kind === 'mine') {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 0.4, 16), mineBodyMat);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.15, 8, 20), mineRingMat);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 0.25;
+    g.add(body, ring);
+    return g;
+  }
+  return makeRocketMesh(kind === 'homing' ? homingMat : rocketMat);
+}
+
+function makeRocketMesh(mat = rocketMat) {
   const g = new THREE.Group();
-  const body = new THREE.Mesh(rocketGeo, rocketMat);
+  const body = new THREE.Mesh(rocketGeo, mat);
   const nose = new THREE.Mesh(rocketNoseGeo, noseMat);
   nose.position.z = 1.5;
   g.add(body, nose);
@@ -354,7 +379,7 @@ function buildPreview() {
 }
 
 // ---------- Eingabe ----------
-const input = { gas: false, brake: false, steer: 0 };
+const input = { gas: false, brake: false, reverse: false, steer: 0 };
 const keys = new Set();
 let steerPointer = null;
 let steerStartX = 0;
@@ -398,6 +423,7 @@ function holdButton(el, key) {
 }
 holdButton($('gasBtn'), 'gas');
 holdButton($('brakeBtn'), 'brake');
+holdButton($('reverseBtn'), 'reverse');
 
 $('itemBtn').addEventListener('pointerdown', (e) => {
   e.preventDefault();
@@ -410,7 +436,8 @@ function playerControls() {
   return {
     steer: clamp(input.steer + keySteer, -1, 1),
     gas: input.gas || keys.has('ArrowUp') || keys.has('KeyW'),
-    brake: input.brake || keys.has('ArrowDown') || keys.has('KeyS')
+    brake: input.brake || keys.has('ArrowDown') || keys.has('KeyS'),
+    reverse: input.reverse || keys.has('KeyX')
   };
 }
 
@@ -538,18 +565,30 @@ function useItem(k) {
   k.item = null;
   if (type === 'boost') k.boostTimer = 1.6;
   if (type === 'shield') k.shieldTimer = 6;
-  if (type === 'rocket') launchRocket(k);
+  if (['rocket', 'homing', 'egg', 'mine'].includes(type)) launchProjectile(k, type);
 }
 
-function launchRocket(owner) {
+function launchProjectile(owner, kind) {
   const h = owner.heading;
-  const mesh = makeRocketMesh();
-  const x = owner.x + Math.sin(h) * 4;
-  const z = owner.z + Math.cos(h) * 4;
+  if (kind === 'mine') {
+    const x = owner.x - Math.sin(h) * 3;
+    const z = owner.z - Math.cos(h) * 3;
+    const mesh = makeProjectileMesh('mine');
+    mesh.position.set(x, 0.3, z);
+    scene.add(mesh);
+    rockets.push({ kind, owner, mesh, x, z, heading: h, speed: 0, life: 10, armed: 1.5, height: 0.3 });
+    return;
+  }
+  const backwards = kind === 'egg';
+  const dir = backwards ? h + Math.PI : h;
+  const speed = kind === 'egg' ? 35 : kind === 'homing' ? 45 : ROCKET_SPEED;
+  const life = kind === 'egg' ? 2.5 : kind === 'homing' ? 4 : ROCKET_LIFE;
+  const x = owner.x + Math.sin(dir) * 4;
+  const z = owner.z + Math.cos(dir) * 4;
+  const mesh = makeProjectileMesh(kind);
   mesh.position.set(x, 1.2, z);
-  mesh.rotation.y = h;
   scene.add(mesh);
-  rockets.push({ owner, mesh, x, z, heading: h, life: ROCKET_LIFE });
+  rockets.push({ kind, owner, mesh, x, z, heading: dir, speed, life, armed: 0, height: 1.2 });
 }
 
 function forwardDot(from, to) {
@@ -564,7 +603,7 @@ function aiControl(k, dt) {
   // Notbremse: steckt der Gegner fest, fährt er kurz rückwärts
   if (k.reverseTimer > 0) {
     k.reverseTimer -= dt;
-    return { steer: -k.reverseSteer, gas: false, brake: true };
+    return { steer: -k.reverseSteer, gas: false, brake: false, reverse: true };
   }
   const look = Math.round(12 + k.speed * 0.35);
   const target = samples[(k.idx + look) % N];
@@ -597,7 +636,13 @@ function aiControl(k, dt) {
         const f = forwardDot(k, o);
         return f.d < 20 && f.dot < -0.5;
       });
-      if (k.item === 'rocket' && (ahead || Math.random() < 0.1)) useItem(k);
+      const near = karts.some((o) => {
+        if (o === k) return false;
+        return Math.hypot(o.x - k.x, o.z - k.z) < 12;
+      });
+      if ((k.item === 'rocket' || k.item === 'homing') && (ahead || Math.random() < 0.1)) useItem(k);
+      else if (k.item === 'egg' && (behind || Math.random() < 0.05)) useItem(k);
+      else if (k.item === 'mine' && (near || Math.random() < 0.05)) useItem(k);
       else if (k.item === 'shield' && (behind || Math.random() < 0.05)) useItem(k);
       else if (k.item === 'boost' && Math.random() < 0.4) useItem(k);
     }
@@ -655,11 +700,8 @@ function updateKart(k, dt, ctrl) {
   if (c.gas) k.speed += (k.boostTimer > 0 ? 34 : 22) * dt;
   else if (k.speed > 0) k.speed -= 5 * dt;
   else k.speed += 5 * dt;                       // Rollen: zurück zum Stillstand
-  if (c.brake && !k.drifting) {
-    // Bremsen; bei Stillstand wird rückwärts beschleunigt
-    if (k.speed > 0.5) k.speed -= 38 * dt;
-    else k.speed -= 14 * dt;
-  }
+  if (c.brake && !k.drifting && k.speed > 0) k.speed = Math.max(0, k.speed - 38 * dt);
+  if (c.reverse) k.speed -= (k.speed > 0.5 ? 38 : 14) * dt;
   if (!k.onRoad) k.speed -= Math.sign(k.speed) * 10 * dt;
   if (k.speed > maxSpeed) k.speed = Math.max(maxSpeed, k.speed - 15 * dt);
   k.speed = clamp(k.speed, -10, 60);
@@ -724,20 +766,40 @@ function updateRockets(dt) {
   for (let i = rockets.length - 1; i >= 0; i--) {
     const r = rockets[i];
     r.life -= dt;
-    r.x += Math.sin(r.heading) * ROCKET_SPEED * dt;
-    r.z += Math.cos(r.heading) * ROCKET_SPEED * dt;
-    r.mesh.position.set(r.x, 1.2, r.z);
-    let done = r.life <= 0;
-    for (const k of karts) {
-      if (k === r.owner || k.spinTimer > 0) continue;
-      if (Math.hypot(k.x - r.x, k.z - r.z) < 2.6) {
-        hitKart(k);
-        if (k.isPlayer) k.hitTimer = 0.3;
-        done = true;
-        break;
+    r.armed -= dt;
+    if (r.kind === 'homing') {
+      // Zielrakete: dreht zum nächsten Gegner in der Nähe
+      let best = null, bestD = 60;
+      for (const k of karts) {
+        if (k === r.owner || k.finished) continue;
+        const d = Math.hypot(k.x - r.x, k.z - r.z);
+        if (d < bestD) { bestD = d; best = k; }
+      }
+      if (best) {
+        const desired = Math.atan2(best.x - r.x, best.z - r.z);
+        r.heading += clamp(wrapAngle(desired - r.heading), -2.5 * dt, 2.5 * dt);
       }
     }
-    if (!done) {
+    r.x += Math.sin(r.heading) * r.speed * dt;
+    r.z += Math.cos(r.heading) * r.speed * dt;
+    r.mesh.position.set(r.x, r.height, r.z);
+    r.mesh.rotation.y = r.heading;
+
+    let done = r.life <= 0;
+    const radius = r.kind === 'mine' ? 2.2 : 2.6;
+    const mineArmed = r.kind === 'mine' && r.armed > 0;
+    if (!mineArmed) {
+      for (const k of karts) {
+        if (k === r.owner || k.spinTimer > 0) continue;
+        if (Math.hypot(k.x - r.x, k.z - r.z) < radius) {
+          hitKart(k);
+          if (k.isPlayer) k.hitTimer = 0.3;
+          done = true;
+          break;
+        }
+      }
+    }
+    if (!done && r.speed > 0) {
       for (const ob of obstacles) {
         if (Math.hypot(ob.x - r.x, ob.z - r.z) < ob.r + 0.5) { done = true; break; }
       }

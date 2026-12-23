@@ -66,6 +66,7 @@
     }
     #gasBtn { right: 18px; bottom: calc(env(safe-area-inset-bottom) + 18px); background: rgba(52,199,89,.92); }
     #brakeBtn { right: calc(18px + var(--pedal) + var(--gap)); bottom: calc(env(safe-area-inset-bottom) + 18px); background: rgba(255,59,48,.9); }
+    #reverseBtn { right: calc(18px + 2 * (var(--pedal) + var(--gap))); bottom: calc(env(safe-area-inset-bottom) + 18px); background: rgba(255,149,0,.92); }
     #itemBtn {
       right: 18px; bottom: calc(env(safe-area-inset-bottom) + 18px + var(--pedal) + var(--gap));
       width: calc(var(--pedal) * .7); height: calc(var(--pedal) * .7); font-size: calc(var(--pedal) * .36);
@@ -167,6 +168,7 @@
 
   <button id="itemBtn" class="pedal" aria-label="Item benutzen"></button>
   <button id="brakeBtn" class="pedal">Bremse</button>
+  <button id="reverseBtn" class="pedal">Rück</button>
   <button id="gasBtn" class="pedal">Gas</button>
 
   <div id="menu" class="overlay">
