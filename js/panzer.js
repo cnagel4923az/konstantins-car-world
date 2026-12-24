@@ -1278,7 +1278,7 @@ function updateHud() {
   diveBtnEl.textContent = p.under ? 'Auftauchen' : 'Abtauchen';
   hpEl.textContent = p.alive ? `❤ ${Math.max(0, Math.ceil(p.hp))}` : `💀 gleich wieder da (${Math.ceil(p.respawn)})`;
   weaponEl.textContent = `Waffe: ${WEAPON_NAME[p.weapon]}${UNLIMITED.includes(p.weapon) ? '' : ` (${p.ammo[p.weapon]})`}`;
-  timerEl.textContent = formatTime(roundLeft);
+  // Keine Zeitanzeige mehr
   scoreEl.textContent = `Kills: ${p.kills}`;
   updateWeaponBar();
   updateWarnings();
