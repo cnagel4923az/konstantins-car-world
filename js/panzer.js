@@ -663,11 +663,16 @@ function playerInput() {
 function botInput(t) {
   let target = null;
   let bd = 1e9;
+  let botTarget = null;
+  let bbd = 1e9;
   for (const u of tanks) {
     if (u === t || !u.alive) continue;
     const d = Math.hypot(u.x - t.x, u.z - t.z);
     if (d < bd) { bd = d; target = u; }
+    // Computer kämpfen bevorzugt gegeneinander, der Spieler wird seltener angegriffen
+    if (!u.isPlayer && d < bbd) { bbd = d; botTarget = u; }
   }
+  if (botTarget && bbd < 40) { target = botTarget; bd = bbd; }
   let pk = null;
   for (const p of pickups) {
     if (p.active && Math.hypot(p.x - t.x, p.z - t.z) < 20) { pk = p; break; }
