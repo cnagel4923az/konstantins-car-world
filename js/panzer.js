@@ -37,6 +37,8 @@ const PENDULUM_H = 11;         // Aufhängung der Abrissbirne (Haken oben)
 const PENDULUM_LEN = 9;        // Kettenlänge: unterste Kugel-Mitte bei 2 Metern
 const PENDULUM_COUNT = 2;
 const UFO_COUNT = 2;
+const BIG_TBM_COUNT = 2;
+const BIG_TBM_SCALE = 2.6;
 const UFO_HEIGHT = 6;
 
 // ---------- Hilfsfunktionen ----------
@@ -137,6 +139,7 @@ let tunnelDots = [];
 let wreckers = [];
 let ufos = [];
 let beams = [];
+let bigTbms = [];
 let player = null;
 let roundLeft = ROUND_TIME;
 let menuAngle = 0;
@@ -156,6 +159,7 @@ function buildWorld(menu) {
   wreckers = [];
   ufos = [];
   beams = [];
+  bigTbms = [];
 
   const ground = new THREE.Mesh(G.ground, mat('#7ed957'));
   ground.rotation.x = -PI / 2;
@@ -189,6 +193,102 @@ function buildWorld(menu) {
   for (let i = 0; i < SOLDIER_COUNT; i++) createSoldier();
   for (let i = 0; i < PENDULUM_COUNT; i++) createWreckingBall();
   for (let i = 0; i < UFO_COUNT; i++) createUfo();
+  for (let i = 0; i < BIG_TBM_COUNT; i++) createBigTbm();
+}
+
+// ---------- Großer Tunnelbohrer auf dem Spielfeld: bohrt sich durch alles und rammt Panzer ----------
+function createBigTbm() {
+  const mesh = new THREE.Group();
+  mesh.scale.setScalar(BIG_TBM_SCALE);
+  const shield = new THREE.Mesh(G.shield, mat('#e67e22'));
+  shield.position.set(0, 1.3, 0.4);
+  mesh.add(shield);
+  const skid = new THREE.Mesh(G.skid, mat('#555555'));
+  skid.position.set(0, 0.15, 0);
+  mesh.add(skid);
+  const rear = new THREE.Mesh(G.rear, mat('#777777'));
+  rear.position.set(0, 0.6, -2.3);
+  mesh.add(rear);
+  const dome = new THREE.Mesh(G.dome, mat('#e67e22'));
+  dome.position.set(0, 2.6, 0.4);
+  mesh.add(dome);
+  const cutter = new THREE.Group();
+  cutter.position.set(0, 1.3, 2.2);
+  cutter.add(new THREE.Mesh(G.cutter, mat('#444444')));
+  const spokeA = new THREE.Mesh(G.spoke, mat('#bbbbbb'));
+  const spokeB = new THREE.Mesh(G.spoke, mat('#bbbbbb'));
+  spokeB.rotation.z = PI / 2;
+  cutter.add(spokeA, spokeB);
+  mesh.add(cutter);
+  world.add(mesh);
+  const b = {
+    mesh, cutter, x: 0, z: 0, h: 0, wanderT: 0, tx: 0, tz: 0, hitCD: new Map()
+  };
+  let p = null;
+  for (let tries = 0; tries < 60; tries++) {
+    const x = rnd(-LIMIT + 15, LIMIT - 15);
+    const z = rnd(-LIMIT + 15, LIMIT - 15);
+    if (Math.hypot(x, z) < 25) continue;
+    p = { x, z };
+    break;
+  }
+  b.x = p ? p.x : 40;
+  b.z = p ? p.z : 40;
+  b.h = rnd(-PI, PI);
+  b.tx = b.x;
+  b.tz = b.z;
+  bigTbms.push(b);
+}
+
+function updateBigTbms(dt) {
+  const R = 3.4 * BIG_TBM_SCALE / 2.6;   // Radius des großen Bohrers
+  for (const b of bigTbms) {
+    b.wanderT -= dt;
+    const dx = b.tx - b.x;
+    const dz = b.tz - b.z;
+    const d = Math.hypot(dx, dz);
+    if (d < 3 || b.wanderT <= 0) {
+      b.tx = clamp(b.x + rnd(-60, 60), -LIMIT + 10, LIMIT - 10);
+      b.tz = clamp(b.z + rnd(-60, 60), -LIMIT + 10, LIMIT - 10);
+      b.wanderT = rnd(8, 14);
+    }
+    const err = wrapAngle(Math.atan2(b.tx - b.x, b.tz - b.z) - b.h);
+    b.h -= clamp(err, -0.6 * dt, 0.6 * dt);
+    const step = 4 * dt;
+    b.x += Math.sin(b.h) * step;
+    b.z += Math.cos(b.h) * step;
+    b.x = clamp(b.x, -LIMIT + 10, LIMIT - 10);
+    b.z = clamp(b.z, -LIMIT + 10, LIMIT - 10);
+    b.mesh.position.set(b.x, 0, b.z);
+    b.mesh.rotation.y = b.h;
+    b.cutter.rotation.z += dt * 6;
+
+    // Bohrt sich durch Kisten und Felsen
+    for (const o of [...obstacles]) {
+      if (o.kind !== 'pole' && Math.hypot(o.x - b.x, o.z - b.z) < o.r + R) destroyObstacle(o);
+    }
+    // Rammt Panzer und Soldaten
+    for (const t of tanks) {
+      if (!t.alive || t.under) continue;
+      const cd = b.hitCD.get(t) || 0;
+      if (cd > 0) { b.hitCD.set(t, cd - dt); continue; }
+      const tdx = t.x - b.x;
+      const tdz = t.z - b.z;
+      const td = Math.hypot(tdx, tdz);
+      if (td < R + TANK_R) {
+        damageTank(t, 5, null);
+        const n = td || 1;
+        t.x = b.x + (tdx / n) * (R + TANK_R + 4);
+        t.z = b.z + (tdz / n) * (R + TANK_R + 4);
+        t.speed = 0;
+        b.hitCD.set(t, 1.2);
+        addEffect(t.x, t.z, 2, 0.4, '#e67e22');
+      }
+    }
+    for (const sd of soldiers) {
+      if (sd.alive && Math.hypot(sd.x - b.x, sd.z - b.z) < R + 1) killSoldier(sd, null);
+    }
+  }
 }
 
 // ---------- Fliegende Ufos: beamen Panzer mit Laserstrahl ----------
@@ -1203,6 +1303,7 @@ function update(dt) {
   updateSoldiers(dt);
   updateWreckers(dt);
   updateUfos(dt);
+  updateBigTbms(dt);
   updateProjectiles(dt);
   updateEffects(dt);
   updateHud();
