@@ -39,6 +39,8 @@ const PENDULUM_COUNT = 2;
 const UFO_COUNT = 2;
 const BIG_TBM_COUNT = 2;
 const BIG_TBM_SCALE = 2.6;
+const UNDER_SPEED = 1.3;      // Tempo unter der Erde
+const DIVE_TARGET_DEPTH = 3.0;
 const UFO_HEIGHT = 6;
 
 // ---------- Hilfsfunktionen ----------
@@ -646,46 +648,27 @@ function randomSpawn() {
 
 function createTank(x, z, h, name, color, isPlayer) {
   const mesh = new THREE.Group();
-  // Bulldog in Grau mit Anhänger: großes Hinterrad, kleines Vorderrad, runde Motorhaube, Sitz in Teamfarbe
-  const bullGrey = '#8a8f94';
-  for (const x of [-1.3, 1.3]) {
-    const big = new THREE.Mesh(G.tireBig, mat('#222222'));
-    big.position.set(x, 1.4, -1.0);
-    mesh.add(big);
-    const small = new THREE.Mesh(G.tireSmall, mat('#222222'));
-    small.position.set(x * 0.85, 0.9, 1.7);
-    mesh.add(small);
-  }
-  const hood = new THREE.Mesh(G.bulldogHood, mat(bullGrey));
-  hood.position.set(0, 1.7, 1.4);
-  mesh.add(hood);
-  const block = new THREE.Mesh(G.bulldogBlock, mat('#5f6468'));
-  block.position.set(0, 1.5, -0.4);
-  mesh.add(block);
-  const seat = new THREE.Mesh(G.bulldogSeat, mat(color));
-  seat.position.set(0, 2.3, -0.9);
-  mesh.add(seat);
-  const barrel = new THREE.Mesh(G.barrel, mat('#222222'));
-  barrel.rotation.x = PI / 2;
-  barrel.position.set(0, 2.6, 0.8);
-  mesh.add(barrel);
-  // Anhänger aus grauem Blech, hinten angehängt
-  const trailerGroup = new THREE.Group();
-  trailerGroup.position.set(0, 0, -4.6);
-  const box = new THREE.Mesh(G.trailer, mat('#6d7379'));
-  box.position.set(0, 1.4, 0);
-  trailerGroup.add(box);
-  const bar = new THREE.Mesh(G.trailerBar, mat('#444444'));
-  bar.position.set(0, 0.9, 1.9);
-  trailerGroup.add(bar);
-  for (const x of [-1.2, 1.2]) {
-    const w = new THREE.Mesh(G.tireSmall, mat('#222222'));
-    w.position.set(x, 0.9, -0.4);
-    trailerGroup.add(w);
-  }
-  mesh.add(trailerGroup);
-  // Platzhalter ohne Sichtbarkeit, damit der Bohr-Code unverändert bleibt
+  // Tunnelbohrer: runder Schild, drehender Schneidkopf vorne, Nachläufer hinten
+  const shield = new THREE.Mesh(G.shield, mat(color));
+  shield.position.set(0, 1.3, 0.4);
+  mesh.add(shield);
+  const skid = new THREE.Mesh(G.skid, mat('#555555'));
+  skid.position.set(0, 0.15, 0);
+  mesh.add(skid);
+  const rear = new THREE.Mesh(G.rear, mat('#777777'));
+  rear.position.set(0, 0.6, -2.3);
+  mesh.add(rear);
+  const dome = new THREE.Mesh(G.dome, mat(color));
+  dome.position.set(0, 2.6, 0.4);
+  mesh.add(dome);
+  // Schneidkopf mit Speichen, dreht sich beim Bohren
   const drill = new THREE.Group();
+  drill.position.set(0, 1.3, 2.2);
+  drill.add(new THREE.Mesh(G.cutter, mat('#444444')));
+  const spokeA = new THREE.Mesh(G.spoke, mat('#bbbbbb'));
+  const spokeB = new THREE.Mesh(G.spoke, mat('#bbbbbb'));
+  spokeB.rotation.z = PI / 2;
+  drill.add(spokeA, spokeB);
   mesh.add(drill);
   mesh.position.set(x, 0, z);
   mesh.rotation.y = h;
@@ -713,6 +696,12 @@ function createTank(x, z, h, name, color, isPlayer) {
   drawHp(t);
   tanks.push(t);
   return t;
+}
+
+function toggleDive(t) {
+  if (!t.alive) return;
+  t.under = !t.under;
+  if (t.isPlayer) showMsg(t.under ? 'Tunnel bohren!' : 'Auftauchen!', 1.2);
 }
 
 function addTunnelDot(x, z) {
@@ -924,6 +913,7 @@ window.addEventListener('keydown', e => {
   keys[e.code] = true;
   if (e.code === 'Space') e.preventDefault();
   if ((e.code === 'KeyE' || e.code === 'KeyQ') && !e.repeat && state === 'playing' && player) cycleWeapon(player);
+  if (e.code === 'KeyT' && !e.repeat && state === 'playing' && player) toggleDive(player);
   if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
 });
 window.addEventListener('keyup', e => { keys[e.code] = false; });
@@ -1188,7 +1178,7 @@ function updateTank(t, dt, inp) {
 
   t.depth += clamp((t.under ? 1 : 0) - t.depth, -1.2 * dt, 1.2 * dt);
   const onSurface = t.depth < 0.5;
-  const boost = t.isPlayer ? 1 : 0.6;
+  const boost = (t.under ? UNDER_SPEED : 1) * (t.isPlayer ? 1 : 0.6);
   const desired = inp.fwd > 0 ? inp.fwd * TANK_MAX * boost : inp.fwd * TANK_REV * boost;
   const rate = Math.abs(desired) < 0.01 ? 12 : 20;
   t.speed += clamp(desired - t.speed, -rate * dt, rate * dt);
@@ -1242,9 +1232,14 @@ function updateTank(t, dt, inp) {
     if (p.active && !t.under && Math.hypot(p.x - t.x, p.z - t.z) < 2.4) grantPickup(t, p);
   }
 
-  t.mesh.position.set(t.x, 0, t.z);
+  t.mesh.position.set(t.x, -DIVE_TARGET_DEPTH * t.depth, t.z);
   t.mesh.rotation.y = t.h;
   t.hpSprite.visible = onSurface;
+  if (t.under && t.depth > 0.9 && Math.hypot(t.x - t.dotX, t.z - t.dotZ) > 2.2) {
+    addTunnelDot(t.x, t.z);
+    t.dotX = t.x;
+    t.dotZ = t.z;
+  }
   t.drill.rotation.z += dt * (Math.abs(t.speed) + 4) * 2;
   if (Math.ceil(Math.max(0, t.hp)) !== t.hpShown) drawHp(t);
 
@@ -1266,8 +1261,14 @@ const weaponEl = document.getElementById('weapon');
 const timerEl = document.getElementById('timer');
 const scoreEl = document.getElementById('score');
 
+const diveBtnEl = document.getElementById('diveBtn');
+diveBtnEl.addEventListener('click', () => {
+  if (state === 'playing' && player) toggleDive(player);
+});
+
 function updateHud() {
   const p = player;
+  diveBtnEl.textContent = p.under ? 'Auftauchen' : 'Abtauchen';
   hpEl.textContent = p.alive ? `❤ ${Math.max(0, Math.ceil(p.hp))}` : `💀 gleich wieder da (${Math.ceil(p.respawn)})`;
   weaponEl.textContent = `Waffe: ${WEAPON_NAME[p.weapon]}${UNLIMITED.includes(p.weapon) ? '' : ` (${p.ammo[p.weapon]})`}`;
   timerEl.textContent = formatTime(roundLeft);
@@ -1327,6 +1328,13 @@ function update(dt) {
       t.respawn -= dt;
       if (t.respawn <= 0) respawnTank(t);
       continue;
+    }
+    if (!t.isPlayer) {
+      t.diveCD -= dt;
+      if (t.diveCD <= 0) {
+        toggleDive(t);
+        t.diveCD = rnd(5, 10);
+      }
     }
     const inp = t.isPlayer ? playerInput() : botInput(t);
     updateTank(t, dt, inp);
