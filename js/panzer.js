@@ -128,6 +128,11 @@ const G = {
   cabin: new THREE.BoxGeometry(2.2, 1.6, 1.8),
   roof: new THREE.BoxGeometry(2.4, 0.15, 2.0),
   exhaust: new THREE.CylinderGeometry(0.12, 0.12, 1.6, 8),
+  bulldogHood: new THREE.CylinderGeometry(0.8, 0.8, 3.0, 12).rotateX(PI / 2),
+  bulldogBlock: new THREE.BoxGeometry(1.8, 1.2, 1.6),
+  bulldogSeat: new THREE.BoxGeometry(1.6, 0.9, 1.2),
+  trailer: new THREE.BoxGeometry(2.6, 1.0, 3.2),
+  trailerBar: new THREE.BoxGeometry(0.3, 0.3, 1.2),
   camo: new THREE.BoxGeometry(1.4, 0.05, 0.7),
   turretBox: new THREE.BoxGeometry(2.0, 0.9, 2.2)
 };
@@ -641,31 +646,44 @@ function randomSpawn() {
 
 function createTank(x, z, h, name, color, isPlayer) {
   const mesh = new THREE.Group();
-  // Traktor: große Hinterräder, kleine Vorderräder, Motorhaube, Kabine mit Dach, Kanone auf dem Dach
+  // Bulldog in Grau mit Anhänger: großes Hinterrad, kleines Vorderrad, runde Motorhaube, Sitz in Teamfarbe
+  const bullGrey = '#8a8f94';
   for (const x of [-1.3, 1.3]) {
-    const big = new THREE.Mesh(G.tireBig, mat('#1f1f1f'));
+    const big = new THREE.Mesh(G.tireBig, mat('#222222'));
     big.position.set(x, 1.4, -1.0);
     mesh.add(big);
-    const small = new THREE.Mesh(G.tireSmall, mat('#1f1f1f'));
+    const small = new THREE.Mesh(G.tireSmall, mat('#222222'));
     small.position.set(x * 0.85, 0.9, 1.7);
     mesh.add(small);
   }
-  const hood = new THREE.Mesh(G.hood, mat(color));
-  hood.position.set(0, 1.5, 1.2);
+  const hood = new THREE.Mesh(G.bulldogHood, mat(bullGrey));
+  hood.position.set(0, 1.7, 1.4);
   mesh.add(hood);
-  const cabin = new THREE.Mesh(G.cabin, mat(color));
-  cabin.position.set(0, 2.5, -0.6);
-  mesh.add(cabin);
-  const roof = new THREE.Mesh(G.roof, mat('#333333'));
-  roof.position.set(0, 3.4, -0.6);
-  mesh.add(roof);
-  const exhaust = new THREE.Mesh(G.exhaust, mat('#555555'));
-  exhaust.position.set(0.8, 2.9, 1.9);
-  mesh.add(exhaust);
+  const block = new THREE.Mesh(G.bulldogBlock, mat('#5f6468'));
+  block.position.set(0, 1.5, -0.4);
+  mesh.add(block);
+  const seat = new THREE.Mesh(G.bulldogSeat, mat(color));
+  seat.position.set(0, 2.3, -0.9);
+  mesh.add(seat);
   const barrel = new THREE.Mesh(G.barrel, mat('#222222'));
   barrel.rotation.x = PI / 2;
-  barrel.position.set(0, 3.5, 1.8);
+  barrel.position.set(0, 2.6, 0.8);
   mesh.add(barrel);
+  // Anhänger aus grauem Blech, hinten angehängt
+  const trailerGroup = new THREE.Group();
+  trailerGroup.position.set(0, 0, -4.6);
+  const box = new THREE.Mesh(G.trailer, mat('#6d7379'));
+  box.position.set(0, 1.4, 0);
+  trailerGroup.add(box);
+  const bar = new THREE.Mesh(G.trailerBar, mat('#444444'));
+  bar.position.set(0, 0.9, 1.9);
+  trailerGroup.add(bar);
+  for (const x of [-1.2, 1.2]) {
+    const w = new THREE.Mesh(G.tireSmall, mat('#222222'));
+    w.position.set(x, 0.9, -0.4);
+    trailerGroup.add(w);
+  }
+  mesh.add(trailerGroup);
   // Platzhalter ohne Sichtbarkeit, damit der Bohr-Code unverändert bleibt
   const drill = new THREE.Group();
   mesh.add(drill);
