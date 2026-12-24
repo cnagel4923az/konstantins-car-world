@@ -4,7 +4,7 @@ window.__kcwLoaded = true;
 
 // ---------- Konstanten ----------
 const PI = Math.PI;
-const HALF = 130;                 // halbe Kantenlänge der Arena
+const HALF = 180;                 // halbe Kantenlänge der Arena
 const LIMIT = HALF - 2.5;        // Mittelpunkt-Grenze für Panzer
 const ROUND_TIME = 120;          // Sekunden pro Runde
 const BOT_COUNT = 3;
@@ -29,10 +29,10 @@ const SHOT = {
 const PICKUP_KINDS = ['rocket', 'homing', 'dyn', 'wrecker'];
 const PICKUP_AMMO = 3;
 const PICKUP_RESPAWN = 8;
-const PICKUP_COUNT = 24;
-const CRATE_COUNT = 120;
-const ROCK_COUNT = 40;
-const SOLDIER_COUNT = 14;
+const PICKUP_COUNT = 40;
+const CRATE_COUNT = 230;
+const ROCK_COUNT = 75;
+const SOLDIER_COUNT = 22;
 const PENDULUM_H = 11;         // Aufhängung der Abrissbirne (Haken oben)
 const PENDULUM_LEN = 9;        // Kettenlänge: unterste Kugel-Mitte bei 2 Metern
 const PENDULUM_COUNT = 2;
@@ -65,9 +65,9 @@ renderer.setSize(window.innerWidth, window.innerHeight, false);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#8fd8ff');
-scene.fog = new THREE.Fog('#8fd8ff', 220, 480);
+scene.fog = new THREE.Fog('#8fd8ff', 300, 620);
 
-const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 600);
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 800);
 scene.add(new THREE.HemisphereLight('#ffffff', '#6b8f3a', 1.1));
 const sun = new THREE.DirectionalLight('#ffffff', 0.9);
 sun.position.set(30, 60, 20);
