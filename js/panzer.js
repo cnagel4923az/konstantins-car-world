@@ -535,29 +535,27 @@ function randomSpawn() {
 
 function createTank(x, z, h, name, color, isPlayer) {
   const mesh = new THREE.Group();
-  // Kampfpanzer mit Tarnmuster, Wanne, Ketten, Turm und langer Kanone
-  const hull = new THREE.Mesh(G.hull, mat(color));
-  hull.position.set(0, 0.75, 0);
-  mesh.add(hull);
-  for (const x of [-1.45, 1.45]) {
-    const track = new THREE.Mesh(G.track, mat('#2b2b2b'));
-    track.position.set(x, 0.5, 0);
-    mesh.add(track);
-  }
-  for (const [x, z] of [[-0.6, 0.6], [0.7, -0.5], [0, 1.4]]) {
-    const camo = new THREE.Mesh(G.camo, mat('#4b5320'));
-    camo.position.set(x, 1.22, z);
-    mesh.add(camo);
-  }
-  const turret = new THREE.Mesh(G.turretBox, mat(color));
-  turret.position.set(0, 1.75, -0.2);
-  mesh.add(turret);
-  const barrel = new THREE.Mesh(G.barrel, mat('#222222'));
-  barrel.rotation.x = PI / 2;
-  barrel.position.set(0, 1.75, 2.4);
-  mesh.add(barrel);
-  // Platzhalter ohne Sichtbarkeit, damit der Bohr-Code unverändert bleibt
+  // Tunnelbohrer: runder Schild, drehender Schneidkopf vorne, Nachläufer hinten
+  const shield = new THREE.Mesh(G.shield, mat(color));
+  shield.position.set(0, 1.3, 0.4);
+  mesh.add(shield);
+  const skid = new THREE.Mesh(G.skid, mat('#555555'));
+  skid.position.set(0, 0.15, 0);
+  mesh.add(skid);
+  const rear = new THREE.Mesh(G.rear, mat('#777777'));
+  rear.position.set(0, 0.6, -2.3);
+  mesh.add(rear);
+  const dome = new THREE.Mesh(G.dome, mat(color));
+  dome.position.set(0, 2.6, 0.4);
+  mesh.add(dome);
+  // Schneidkopf mit Speichen, dreht sich beim Bohren
   const drill = new THREE.Group();
+  drill.position.set(0, 1.3, 2.2);
+  drill.add(new THREE.Mesh(G.cutter, mat('#444444')));
+  const spokeA = new THREE.Mesh(G.spoke, mat('#bbbbbb'));
+  const spokeB = new THREE.Mesh(G.spoke, mat('#bbbbbb'));
+  spokeB.rotation.z = PI / 2;
+  drill.add(spokeA, spokeB);
   mesh.add(drill);
   mesh.position.set(x, 0, z);
   mesh.rotation.y = h;
@@ -570,7 +568,7 @@ function createTank(x, z, h, name, color, isPlayer) {
   const hpTex = new THREE.CanvasTexture(hpCanvas);
   const hpSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: hpTex, depthTest: false, transparent: true }));
   hpSprite.scale.set(4.2, 1.05, 1);
-  hpSprite.position.y = 3.9;
+  hpSprite.position.y = 4.4;
   mesh.add(hpSprite);
 
   const t = {
@@ -1115,6 +1113,7 @@ function updateTank(t, dt, inp) {
   t.mesh.position.set(t.x, 0, t.z);
   t.mesh.rotation.y = t.h;
   t.hpSprite.visible = onSurface;
+  t.drill.rotation.z += dt * (Math.abs(t.speed) + 4) * 2;
   if (Math.ceil(Math.max(0, t.hp)) !== t.hpShown) drawHp(t);
 
   if (inp.fire && t.fireCd <= 0) fire(t);
