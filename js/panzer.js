@@ -15,18 +15,19 @@ const TANK_REV = 10;
 const SAVE_KEY = 'konstantins-panzer-v1';
 const COLORS = ['#e63946', '#2a9d8f', '#ffb703', '#8e44ad', '#3a86ff', '#fb8500'];
 const BOT_NAMES = ['Rumpel', 'Bumm', 'Kracher'];
-const WEAPON_NAME = { shell: 'Kanone', laser: 'Laser', rocket: 'Rakete', homing: 'Suchrakete', dyn: 'Dynamit', wrecker: 'Abrissbirne' };
+const WEAPON_NAME = { shell: 'Kanone', laser: 'Laser', rocket: 'Rakete', homing: 'Suchrakete', dyn: 'Dynamit', wrecker: 'Abrissbirne', nuke: 'Atombombe' };
 const UNLIMITED = ['shell', 'laser'];
-const FIRE_CD = { shell: 0.7, laser: 0.3, rocket: 1.0, homing: 1.2, dyn: 1.2, wrecker: 1.0 };
+const FIRE_CD = { shell: 0.7, laser: 0.3, rocket: 1.0, homing: 1.2, dyn: 1.2, wrecker: 1.0, nuke: 1.6 };
 const SHOT = {
   shell:  { speed: 44, life: 2.2, y: 1.4,  dmg: 5 },
   rocket: { speed: 34, life: 3.0, y: 1.4,  dmg: 5 },
   homing: { speed: 26, life: 4.5, y: 1.4,  dmg: 5 },
   dyn:    { speed: 12, life: 6.0, y: 0.05, dmg: 5, fuse: 2.2 },
   laser:  { speed: 70, life: 0.9, y: 1.4, dmg: 5 },
-  wrecker: { speed: 40, life: 2.5, y: 1.4, dmg: 5 }
+  wrecker: { speed: 40, life: 2.5, y: 1.4, dmg: 5 },
+  nuke:   { speed: 22, life: 3.0, y: 1.4, dmg: 5, radius: 14 }
 };
-const PICKUP_KINDS = ['rocket', 'homing', 'dyn', 'wrecker'];
+const PICKUP_KINDS = ['rocket', 'homing', 'dyn', 'wrecker', 'nuke'];
 const PICKUP_AMMO = 3;
 const PICKUP_RESPAWN = 8;
 const PICKUP_COUNT = 40;
@@ -103,6 +104,7 @@ const G = {
   pickup: new THREE.BoxGeometry(1.3, 1.3, 1.3),
   shell: new THREE.SphereGeometry(0.35, 10, 8),
   rocket: new THREE.CylinderGeometry(0.28, 0.28, 1.6, 8).rotateX(PI / 2),
+  nuke: new THREE.SphereGeometry(0.7, 14, 10),
   dynBody: new THREE.CylinderGeometry(0.55, 0.55, 1.1, 12),
   fuse: new THREE.SphereGeometry(0.22, 8, 6),
   blast: new THREE.SphereGeometry(1, 12, 8),
@@ -690,7 +692,7 @@ function createTank(x, z, h, name, color, isPlayer) {
   const t = {
     name, color, isPlayer, x, z, h, speed: 0,
     hp: MAX_HP, kills: 0, deaths: 0, alive: true, respawn: 0, fireCd: 0,
-    weapon: 'shell', ammo: { rocket: 0, homing: 0, dyn: 0, wrecker: 0 }, mesh,
+    weapon: 'shell', ammo: { rocket: 0, homing: 0, dyn: 0, wrecker: 0, nuke: 0 }, mesh,
     hpCanvas, hpTex, hpShown: -1, drill, hpSprite,
     under: false, depth: 0, diveCD: rnd(4, 9), dotX: x, dotZ: z
   };
@@ -744,7 +746,7 @@ function respawnTank(t) {
   t.speed = 0;
   t.hp = MAX_HP;
   t.alive = true;
-  t.ammo = { rocket: 0, homing: 0, dyn: 0, wrecker: 0 };
+  t.ammo = { rocket: 0, homing: 0, dyn: 0, wrecker: 0, nuke: 0 };
   t.weapon = 'shell';
   t.fireCd = 0.5;
   t.mesh.visible = true;
@@ -818,7 +820,8 @@ function botInput(t) {
   // Computer schießt auf jeden Gegner, der knapp vor ihm ist (auch auf andere Computer)
   if (enemyInCone(t, 40, 0.15)) {
     if (t.fireCd <= 0 && Math.random() < 0.7) {
-      if (t.ammo.homing > 0) t.weapon = 'homing';
+      if (t.ammo.nuke > 0 && bd < 22) t.weapon = 'nuke';
+      else if (t.ammo.homing > 0) t.weapon = 'homing';
       else if (t.ammo.rocket > 0) t.weapon = 'rocket';
       else if (t.ammo.dyn > 0 && bd > 6 && bd < 12) t.weapon = 'dyn';
       else if (t.ammo.wrecker > 0 && bd > 6 && bd < 30) t.weapon = 'wrecker';
@@ -960,6 +963,8 @@ function makeProjMesh(kind) {
     const fuse = new THREE.Mesh(G.fuse, mat('#ffd166'));
     fuse.position.y = 1.3;
     g.add(fuse);
+  } else if (kind === 'nuke') {
+    g.add(new THREE.Mesh(G.nuke, mat('#b6ff3b')));
   } else if (kind === 'wrecker') {
     g.add(new THREE.Mesh(G.wreck, mat('#555555')));
   } else if (kind === 'laser') {
@@ -1021,10 +1026,11 @@ function destroyObstacle(o) {
   addEffect(o.x, o.z, 2.5, 0.4, '#c58b4a');
 }
 
-function explode(x, z, radius, dmg, owner) {
+function explode(x, z, radius, dmg, owner, hurtOwner = true) {
   addEffect(x, z, radius, 0.5);
   for (const u of tanks) {
     if (!u.alive || u.under) continue;
+    if (!hurtOwner && u === owner) continue;
     const d = Math.hypot(u.x - x, u.z - z);
     if (d < radius) damageTank(u, dmg * (1 - 0.6 * d / radius), owner);
   }
@@ -1069,7 +1075,7 @@ function checkHit(p) {
   for (const u of tanks) {
     if (!u.alive || u.under || u === p.owner) continue;
     if (Math.hypot(u.x - p.x, u.z - p.z) < TANK_R + 0.5) {
-      damageTank(u, SHOT[p.kind].dmg, p.owner);
+      if (p.kind !== 'nuke') damageTank(u, SHOT[p.kind].dmg, p.owner);
       addEffect(p.x, p.z, 1.6, 0.3, '#ffcc00');
       return true;
     }
@@ -1153,6 +1159,11 @@ function updateProjectiles(dt) {
 
     if (!gone && p.kind === 'wrecker') gone = checkWrecker(p);
     else if (!gone && p.kind !== 'dyn') gone = checkHit(p);
+
+    if (gone && p.kind === 'nuke') {
+      explode(p.x, p.z, SHOT.nuke.radius, SHOT.nuke.dmg, p.owner, false);
+      addEffect(p.x, p.z, SHOT.nuke.radius, 1.0, '#b6ff3b');
+    }
 
     if (gone) {
       world.remove(p.mesh);
