@@ -659,6 +659,8 @@ function createTank(x, z, h, name, color, isPlayer) {
   mesh.add(drill);
   mesh.position.set(x, 0, z);
   mesh.rotation.y = h;
+  // Dein Panzer ist etwas größer als die Computer-Panzer
+  if (isPlayer) mesh.scale.setScalar(1.6);
   world.add(mesh);
 
   // Lebensanzeige über dem Panzer (Balken mit Zahl)
