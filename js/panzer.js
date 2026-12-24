@@ -1319,7 +1319,7 @@ function updateWarnings() {
 }
 
 function update(dt) {
-  roundLeft -= dt;
+  roundLeft += dt;                       // Spielzeit läuft hoch, kein Ende
 
   for (const p of pickups) {
     if (!p.active) {
@@ -1355,7 +1355,6 @@ function update(dt) {
   updateEffects(dt);
   updateHud();
 
-  if (roundLeft <= 0) endRound();
 }
 
 function showOverlay(id) {
@@ -1399,7 +1398,7 @@ function startRound() {
     showOverlay(null);
     buildWorld(false);
     state = 'playing';
-    roundLeft = ROUND_TIME;
+    roundLeft = 0;
     fireHeld = false;
     showMsg('Los!', 1.2);
   } catch (err) {
