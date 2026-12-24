@@ -36,6 +36,8 @@ const SOLDIER_COUNT = 14;
 const PENDULUM_H = 11;         // Aufhängung der Abrissbirne (Haken oben)
 const PENDULUM_LEN = 9;        // Kettenlänge: unterste Kugel-Mitte bei 2 Metern
 const PENDULUM_COUNT = 2;
+const UFO_COUNT = 2;
+const UFO_HEIGHT = 6;
 
 // ---------- Hilfsfunktionen ----------
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -113,6 +115,9 @@ const G = {
   skid: new THREE.BoxGeometry(2.6, 0.3, 4.0),
   tunnelDot: new THREE.CircleGeometry(1.1, 12).rotateX(-PI / 2),
   pole: new THREE.CylinderGeometry(0.4, 0.4, PENDULUM_H, 8),
+  ufoDisc: new THREE.CylinderGeometry(3, 1.2, 0.8, 16),
+  ufoDome: new THREE.SphereGeometry(1.4, 12, 8),
+  beam: new THREE.CylinderGeometry(0.15, 0.15, 1, 6),
   chain: new THREE.CylinderGeometry(0.08, 0.08, 1, 6),
   ball: new THREE.SphereGeometry(1.3, 14, 10),
   camo: new THREE.BoxGeometry(1.4, 0.05, 0.7),
@@ -130,6 +135,8 @@ let effects = [];
 let soldiers = [];
 let tunnelDots = [];
 let wreckers = [];
+let ufos = [];
+let beams = [];
 let player = null;
 let roundLeft = ROUND_TIME;
 let menuAngle = 0;
@@ -147,6 +154,8 @@ function buildWorld(menu) {
   soldiers = [];
   tunnelDots = [];
   wreckers = [];
+  ufos = [];
+  beams = [];
 
   const ground = new THREE.Mesh(G.ground, mat('#7ed957'));
   ground.rotation.x = -PI / 2;
@@ -179,6 +188,108 @@ function buildWorld(menu) {
   }
   for (let i = 0; i < SOLDIER_COUNT; i++) createSoldier();
   for (let i = 0; i < PENDULUM_COUNT; i++) createWreckingBall();
+  for (let i = 0; i < UFO_COUNT; i++) createUfo();
+}
+
+// ---------- Fliegende Ufos: beamen Panzer mit Laserstrahl ----------
+function createUfo() {
+  const mesh = new THREE.Group();
+  mesh.add(new THREE.Mesh(G.ufoDisc, mat('#9aa5b1')));
+  const dome = new THREE.Mesh(G.ufoDome, mat('#66ffcc'));
+  dome.position.y = 0.8;
+  mesh.add(dome);
+  world.add(mesh);
+  const u = {
+    mesh, x: 0, z: 0, y: UFO_HEIGHT, alive: true, respawn: 0,
+    tx: 0, tz: 0, wanderT: 0, t: rnd(0, 6), zapCD: rnd(0.5, 1.5), kills: 0
+  };
+  placeUfo(u);
+  ufos.push(u);
+}
+
+function placeUfo(u) {
+  u.x = rnd(-LIMIT + 10, LIMIT - 10);
+  u.z = rnd(-LIMIT + 10, LIMIT - 10);
+  u.tx = u.x;
+  u.tz = u.z;
+  u.alive = true;
+  u.mesh.visible = true;
+}
+
+function killUfo(u, owner) {
+  if (!u.alive) return;
+  u.alive = false;
+  u.respawn = 8;
+  u.mesh.visible = false;
+  addEffect(u.x, u.z, 3, 0.5, '#66ffcc');
+  if (owner && owner.isPlayer) {
+    owner.kills++;
+    showMsg('UFO abgeschossen!');
+  }
+}
+
+function addBeam(a, b) {
+  const dir = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+  const len = dir.length();
+  const m = new THREE.Mesh(G.beam, mat('#66ffcc'));
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+  m.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
+  m.scale.set(1, len, 1);
+  world.add(m);
+  beams.push({ mesh: m, t: 0.25 });
+}
+
+function updateUfos(dt) {
+  for (const u of ufos) {
+    if (!u.alive) {
+      u.respawn -= dt;
+      if (u.respawn <= 0) placeUfo(u);
+      continue;
+    }
+    u.t += dt;
+    u.wanderT -= dt;
+    const dx = u.tx - u.x;
+    const dz = u.tz - u.z;
+    const d = Math.hypot(dx, dz);
+    if (d < 2 || u.wanderT <= 0) {
+      u.tx = rnd(-LIMIT + 10, LIMIT - 10);
+      u.tz = rnd(-LIMIT + 10, LIMIT - 10);
+      u.wanderT = rnd(4, 7);
+    } else {
+      const step = Math.min(9 * dt, d);
+      u.x += (dx / d) * step;
+      u.z += (dz / d) * step;
+    }
+    u.y = UFO_HEIGHT + Math.sin(u.t * 1.5);
+    u.mesh.position.set(u.x, u.y, u.z);
+    u.mesh.rotation.y += dt;
+
+    // Beamt den nächsten Panzer in 30 m Umkreis: 5 % Schaden
+    u.zapCD -= dt;
+    if (u.zapCD <= 0) {
+      let best = null;
+      let bd = 30;
+      for (const t of tanks) {
+        if (!t.alive || t.under) continue;
+        const td = Math.hypot(t.x - u.x, t.z - u.z);
+        if (td < bd) { bd = td; best = t; }
+      }
+      if (best) {
+        damageTank(best, 5, null);
+        addBeam([u.x, u.y, u.z], [best.x, 1.5, best.z]);
+        u.zapCD = 1.6;
+      } else {
+        u.zapCD = 0.3;
+      }
+    }
+  }
+  for (let i = beams.length - 1; i >= 0; i--) {
+    beams[i].t -= dt;
+    if (beams[i].t <= 0) {
+      world.remove(beams[i].mesh);
+      beams.splice(i, 1);
+    }
+  }
 }
 
 // Pendel-Abrissbirne: hängt an einem Haken hoch oben und schwingt durch die Arena
@@ -788,6 +899,9 @@ function explode(x, z, radius, dmg, owner) {
   for (const s of soldiers) {
     if (s.alive && Math.hypot(s.x - x, s.z - z) < radius) killSoldier(s, owner);
   }
+  for (const u of ufos) {
+    if (u.alive && Math.hypot(u.x - x, u.z - z) < radius) killUfo(u, owner);
+  }
   for (const o of [...obstacles]) {
     if (o.kind === 'crate' && Math.hypot(o.x - x, o.z - z) < radius) destroyObstacle(o);
   }
@@ -826,6 +940,14 @@ function checkHit(p) {
       damageTank(u, SHOT[p.kind].dmg, p.owner);
       addEffect(p.x, p.z, 1.6, 0.3, '#ffcc00');
       return true;
+    }
+  }
+  if (!p.owner.isSoldier) {
+    for (const u of ufos) {
+      if (u.alive && Math.hypot(u.x - p.x, u.z - p.z) < 2.5) {
+        killUfo(u, p.owner);
+        return true;
+      }
     }
   }
   if (!p.owner.isSoldier) {
@@ -1076,6 +1198,7 @@ function update(dt) {
 
   updateSoldiers(dt);
   updateWreckers(dt);
+  updateUfos(dt);
   updateProjectiles(dt);
   updateEffects(dt);
   updateHud();
