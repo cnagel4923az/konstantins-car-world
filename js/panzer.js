@@ -118,6 +118,7 @@ const G = {
   dome: new THREE.SphereGeometry(0.8, 12, 8),
   skid: new THREE.BoxGeometry(2.6, 0.3, 4.0),
   tunnelDot: new THREE.CircleGeometry(1.1, 12).rotateX(-PI / 2),
+  hole: new THREE.CircleGeometry(2.2, 16).rotateX(-PI / 2),
   pole: new THREE.CylinderGeometry(0.4, 0.4, PENDULUM_H, 8),
   ufoDisc: new THREE.CylinderGeometry(3, 1.2, 0.8, 16),
   ufoDome: new THREE.SphereGeometry(1.4, 12, 8),
@@ -701,6 +702,12 @@ function createTank(x, z, h, name, color, isPlayer) {
 function toggleDive(t) {
   if (!t.alive) return;
   t.under = !t.under;
+  // Loch an der Stelle, wo man abtaucht oder wieder auftaucht
+  const hole = new THREE.Mesh(G.hole, mat('#2a1a0e'));
+  hole.position.set(t.x, 0.06, t.z);
+  world.add(hole);
+  tunnelDots.push(hole);
+  if (tunnelDots.length > 300) world.remove(tunnelDots.shift());
   if (t.isPlayer) showMsg(t.under ? 'Tunnel bohren!' : 'Auftauchen!', 1.2);
 }
 
