@@ -122,6 +122,12 @@ const G = {
   beam: new THREE.CylinderGeometry(0.15, 0.15, 1, 6),
   chain: new THREE.CylinderGeometry(0.08, 0.08, 1, 6),
   ball: new THREE.SphereGeometry(1.3, 14, 10),
+  tireBig: new THREE.CylinderGeometry(1.4, 1.4, 0.8, 14).rotateZ(PI / 2),
+  tireSmall: new THREE.CylinderGeometry(0.9, 0.9, 0.7, 12).rotateZ(PI / 2),
+  hood: new THREE.BoxGeometry(2.0, 1.2, 2.4),
+  cabin: new THREE.BoxGeometry(2.2, 1.6, 1.8),
+  roof: new THREE.BoxGeometry(2.4, 0.15, 2.0),
+  exhaust: new THREE.CylinderGeometry(0.12, 0.12, 1.6, 8),
   camo: new THREE.BoxGeometry(1.4, 0.05, 0.7),
   turretBox: new THREE.BoxGeometry(2.0, 0.9, 2.2)
 };
@@ -635,27 +641,33 @@ function randomSpawn() {
 
 function createTank(x, z, h, name, color, isPlayer) {
   const mesh = new THREE.Group();
-  // Tunnelbohrer: runder Schild, drehender Schneidkopf vorne, Nachläufer hinten
-  const shield = new THREE.Mesh(G.shield, mat(color));
-  shield.position.set(0, 1.3, 0.4);
-  mesh.add(shield);
-  const skid = new THREE.Mesh(G.skid, mat('#555555'));
-  skid.position.set(0, 0.15, 0);
-  mesh.add(skid);
-  const rear = new THREE.Mesh(G.rear, mat('#777777'));
-  rear.position.set(0, 0.6, -2.3);
-  mesh.add(rear);
-  const dome = new THREE.Mesh(G.dome, mat(color));
-  dome.position.set(0, 2.6, 0.4);
-  mesh.add(dome);
-  // Schneidkopf mit Speichen, dreht sich beim Bohren
+  // Traktor: große Hinterräder, kleine Vorderräder, Motorhaube, Kabine mit Dach, Kanone auf dem Dach
+  for (const x of [-1.3, 1.3]) {
+    const big = new THREE.Mesh(G.tireBig, mat('#1f1f1f'));
+    big.position.set(x, 1.4, -1.0);
+    mesh.add(big);
+    const small = new THREE.Mesh(G.tireSmall, mat('#1f1f1f'));
+    small.position.set(x * 0.85, 0.9, 1.7);
+    mesh.add(small);
+  }
+  const hood = new THREE.Mesh(G.hood, mat(color));
+  hood.position.set(0, 1.5, 1.2);
+  mesh.add(hood);
+  const cabin = new THREE.Mesh(G.cabin, mat(color));
+  cabin.position.set(0, 2.5, -0.6);
+  mesh.add(cabin);
+  const roof = new THREE.Mesh(G.roof, mat('#333333'));
+  roof.position.set(0, 3.4, -0.6);
+  mesh.add(roof);
+  const exhaust = new THREE.Mesh(G.exhaust, mat('#555555'));
+  exhaust.position.set(0.8, 2.9, 1.9);
+  mesh.add(exhaust);
+  const barrel = new THREE.Mesh(G.barrel, mat('#222222'));
+  barrel.rotation.x = PI / 2;
+  barrel.position.set(0, 3.5, 1.8);
+  mesh.add(barrel);
+  // Platzhalter ohne Sichtbarkeit, damit der Bohr-Code unverändert bleibt
   const drill = new THREE.Group();
-  drill.position.set(0, 1.3, 2.2);
-  drill.add(new THREE.Mesh(G.cutter, mat('#444444')));
-  const spokeA = new THREE.Mesh(G.spoke, mat('#bbbbbb'));
-  const spokeB = new THREE.Mesh(G.spoke, mat('#bbbbbb'));
-  spokeB.rotation.z = PI / 2;
-  drill.add(spokeA, spokeB);
   mesh.add(drill);
   mesh.position.set(x, 0, z);
   mesh.rotation.y = h;
