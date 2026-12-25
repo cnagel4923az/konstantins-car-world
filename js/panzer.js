@@ -673,7 +673,17 @@ function createTank(x, z, h, name, color, isPlayer) {
   spokeB.rotation.z = PI / 2;
   drill.add(spokeA, spokeB);
   mesh.add(drill);
-  const hook = createHook(mesh);
+  // Spieler ist ein richtiger Kran: gelber Unterwagen, Kabine, hoher Mast
+  if (isPlayer) {
+    mesh.remove(shield, dome, drill);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.7, 3.4), mat('#f5c400'));
+    base.position.set(0, 0.5, 0);
+    mesh.add(base);
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.2, 1.3), mat('#333333'));
+    cabin.position.set(0, 1.5, -0.7);
+    mesh.add(cabin);
+  }
+  const hook = createHook(mesh, isPlayer);
   mesh.position.set(x, 0, z);
   mesh.rotation.y = h;
   // Dein Panzer ist etwas größer als die Computer-Panzer
@@ -1269,17 +1279,18 @@ function updateTank(t, dt, inp) {
 // ---------- Kran mit Abrissbirne am Haken ----------
 const CHAIN_L = 1.6;
 const HOOK_G = 12;
-function createHook(mesh) {
-  // Ausleger und Mast (Kran) oben auf dem Panzer
-  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 2.4, 6), mat('#f5c400'));
-  mast.position.set(0, 2.2, -1.4);
+function createHook(mesh, tall) {
+  // Mast und Ausleger (Kran) oben auf dem Panzer, beim Spieler höher
+  const top = tall ? 5.0 : 3.4;
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, top, 6), mat('#f5c400'));
+  mast.position.set(0, top / 2, -1.4);
   mesh.add(mast);
   const jib = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.25, 4.5), mat('#f5c400'));
-  jib.position.set(0, 3.4, 0.6);
+  jib.position.set(0, top, 0.6);
   mesh.add(jib);
   // Haken: Drehpunkt am Ausleger-Ende, Kette und Abrissbirne hängen daran
   const pivot = new THREE.Group();
-  pivot.position.set(0, 3.3, 2.8);
+  pivot.position.set(0, top - 0.1, 2.8);
   const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, CHAIN_L, 4), mat('#888888'));
   chain.position.y = -CHAIN_L / 2;
   pivot.add(chain);
