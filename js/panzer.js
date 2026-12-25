@@ -673,6 +673,7 @@ function createTank(x, z, h, name, color, isPlayer) {
   spokeB.rotation.z = PI / 2;
   drill.add(spokeA, spokeB);
   mesh.add(drill);
+  const hook = createHook(mesh);
   mesh.position.set(x, 0, z);
   mesh.rotation.y = h;
   // Dein Panzer ist etwas größer als die Computer-Panzer
@@ -693,7 +694,7 @@ function createTank(x, z, h, name, color, isPlayer) {
     name, color, isPlayer, x, z, h, speed: 0,
     hp: MAX_HP, kills: 0, deaths: 0, alive: true, respawn: 0, fireCd: 0,
     weapon: 'shell', ammo: { rocket: 0, homing: 0, dyn: 0, wrecker: 0, nuke: 0 }, mesh,
-    hpCanvas, hpTex, hpShown: -1, drill, hpSprite,
+    hpCanvas, hpTex, hpShown: -1, drill, hpSprite, hook,
     under: false, depth: 0, diveCD: rnd(4, 9), dotX: x, dotZ: z
   };
   drawHp(t);
@@ -1261,7 +1262,70 @@ function updateTank(t, dt, inp) {
   t.drill.rotation.z += dt * (Math.abs(t.speed) + 4) * 2;
   if (Math.ceil(Math.max(0, t.hp)) !== t.hpShown) drawHp(t);
 
+  updateHook(t, dt);
   if (inp.fire && t.fireCd <= 0) fire(t);
+}
+
+// ---------- Kran mit Abrissbirne am Haken ----------
+const CHAIN_L = 1.6;
+const HOOK_G = 12;
+function createHook(mesh) {
+  // Ausleger und Mast (Kran) oben auf dem Panzer
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 2.4, 6), mat('#f5c400'));
+  mast.position.set(0, 2.2, -1.4);
+  mesh.add(mast);
+  const jib = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.25, 4.5), mat('#f5c400'));
+  jib.position.set(0, 3.4, 0.6);
+  mesh.add(jib);
+  // Haken: Drehpunkt am Ausleger-Ende, Kette und Abrissbirne hängen daran
+  const pivot = new THREE.Group();
+  pivot.position.set(0, 3.3, 2.8);
+  const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, CHAIN_L, 4), mat('#888888'));
+  chain.position.y = -CHAIN_L / 2;
+  pivot.add(chain);
+  const ball = new THREE.Mesh(G.wreck, mat('#555555'));
+  ball.scale.setScalar(0.8);
+  ball.position.y = -CHAIN_L - 0.7;
+  pivot.add(ball);
+  mesh.add(pivot);
+  return { pivot, ball, F: 0, vF: 0, S: 0, vS: 0, prevSpeed: 0, prevH: null, hit: new Map() };
+}
+
+function updateHook(t, dt) {
+  const hk = t.hook;
+  if (!t.alive || dt <= 0) return;
+  hk.pivot.visible = !t.under;
+  // Pendel-Physik: Beschleunigen und Kurvenfahrt schwingen die Birne aus
+  const aF = (t.speed - hk.prevSpeed) / dt;
+  const yawRate = hk.prevH === null ? 0 : wrapAngle(t.h - hk.prevH) / dt;
+  const aS = t.speed * yawRate;
+  hk.prevSpeed = t.speed;
+  hk.prevH = t.h;
+  hk.vF += (-(HOOK_G / CHAIN_L) * Math.sin(hk.F) - (aF / CHAIN_L) * Math.cos(hk.F) - 1.2 * hk.vF) * dt;
+  hk.F = clamp(hk.F + hk.vF * dt, -1.1, 1.1);
+  hk.vS += (-(HOOK_G / CHAIN_L) * Math.sin(hk.S) - (aS / CHAIN_L) * Math.cos(hk.S) - 1.2 * hk.vS) * dt;
+  hk.S = clamp(hk.S + hk.vS * dt, -1.1, 1.1);
+  hk.pivot.rotation.x = hk.F;
+  hk.pivot.rotation.z = hk.S;
+  if (t.under) return;
+  // Treffer: die schwingende Birne schleudert andere Panzer weg
+  const v = new THREE.Vector3();
+  hk.ball.getWorldPosition(v);
+  for (const u of tanks) {
+    if (u === t || !u.alive || u.under) continue;
+    const cd = hk.hit.get(u) || 0;
+    if (cd > 0) { hk.hit.set(u, cd - dt); continue; }
+    if (v.y < 3 && Math.hypot(u.x - v.x, u.z - v.z) < TANK_R + 1.0) {
+      damageTank(u, 5, t);
+      const dx = u.x - v.x;
+      const dz = u.z - v.z;
+      const d = Math.hypot(dx, dz) || 1;
+      u.x += (dx / d) * 4;
+      u.z += (dz / d) * 4;
+      hk.hit.set(u, 1.0);
+      addEffect(v.x, v.z, 1.5, 0.3, '#777777');
+    }
+  }
 }
 
 // ---------- Spiel-Ablauf ----------
